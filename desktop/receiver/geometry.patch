@@ -1,0 +1,32 @@
+diff --git a/lib/raop_rtp_mirror.c b/lib/raop_rtp_mirror.c
+--- a/lib/raop_rtp_mirror.c
++++ b/lib/raop_rtp_mirror.c
+@@ -608,6 +608,12 @@
+                 float y_offset = byteutils_get_float(packet, 52);
+                 float width = byteutils_get_float(packet, 56);
+                 float height = byteutils_get_float(packet, 60);
++#ifdef _WIN32
++                if (width >= 1 && width <= 16384 && height >= 1 && height <= 16384) {
++                    extern void airview_geometry(unsigned, unsigned);
++                    airview_geometry((unsigned) width, (unsigned) height);
++                }
++#endif
+ 
+                 if (width != width_0 || height != height_0) {
+                 logger_log(raop_rtp_mirror->logger, LOGGER_DEBUG, "raop_rtp_mirror: Unexpected : data  %f,"
+diff --git a/uxplay.cpp b/uxplay.cpp
+--- a/uxplay.cpp
++++ b/uxplay.cpp
+@@ -251,6 +251,12 @@ static void airview_emit(const char *event, unsigned state = 0, const char *value
+     g_mutex_unlock(&airview_lock);
+ }
+ 
++extern "C" void airview_geometry(unsigned width, unsigned height) {
++    char size[32];
++    snprintf(size, sizeof(size), "%u %u", width, height);
++    airview_emit("SIZE", 0, size);
++}
++
+ static void airview_auth(bool accepted) {
+     if (accepted) airview_emit("AUTH", AV_AUTH);
+     else airview_emit("DENIED", AV_DENIED);

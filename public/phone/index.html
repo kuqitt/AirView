@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <title>AirView 悦投</title>
+  <link rel="icon" href="../art/airview.png">
+  <link rel="apple-touch-icon" href="../art/airview.png">
+  <link rel="stylesheet" href="/phone/phone.css">
+  <script defer src="/phone/phone.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo" alt="" src="../art/airview.png" width="38" height="38">
+    <div class="grow"><b>AirView 悦投</b><small id="device">手机遥控与传片</small></div>
+    <button id="leave" class="flat" hidden>断开</button>
+  </header>
+
+  <section id="pair" class="card centered">
+    <img class="emblem" src="../lucide/monitor-smartphone.png" width="46" height="46" alt="">
+    <h1>连接电脑</h1>
+    <p>在电脑的「手机遥控」或「文件传输」页<br>查看当前的 6 位临时码。</p>
+    <form id="join">
+      <input id="code" aria-label="临时码" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="off" required>
+      <button class="primary wide" type="submit">请求连接</button>
+    </form>
+  </section>
+  <section id="waiting" class="card centered" hidden>
+    <img class="emblem" src="../lucide/shield-check.png" width="46" height="46" alt="">
+    <h1>等待电脑确认</h1>
+    <p>请核对电脑显示的数字，确认一致后<br>在电脑上点「允许连接」。</p>
+    <strong id="match"></strong>
+    <button id="withdraw" class="wide soft">取消请求</button>
+  </section>
+  <div id="hub" hidden>
+    <section id="remote">
+      <div class="card now">
+        <div class="row meta"><img src="../lucide/monitor-play.png" alt=""><span id="status">等待播放</span></div>
+        <h1 id="title">还没有播放内容</h1>
+        <input type="range" min="0" max="1" id="position" value="0" aria-label="进度" disabled>
+        <div class="row times"><time id="elapsed">0:00</time><time id="duration">0:00</time></div>
+        <div class="row transport">
+          <button data-control="previous" aria-label="上一个"><img src="../icons/skip_previous.png" alt=""></button>
+          <button data-control="back" aria-label="后退十秒"><img src="../icons/replay_10.png" alt=""></button>
+          <button class="primary" data-control="toggle" aria-label="播放"><img id="play" src="../icons/play_arrow.png" alt=""></button>
+          <button data-control="forward" aria-label="快进十秒"><img src="../icons/forward_10.png" alt=""></button>
+          <button data-control="next" aria-label="下一个"><img src="../icons/skip_next.png" alt=""></button>
+        </div>
+        <div class="row sound">
+          <button id="mute" aria-label="静音"><img src="../lucide/volume_up.png" alt=""></button>
+          <input type="range" class="grow" min="0" max="100" id="volume" aria-label="音量">
+          <span id="level"></span>
+        </div>
+      </div>
+      <div class="duo">
+        <label><img src="../lucide/speed.png" alt="">倍速
+          <select id="speed" aria-label="播放速度"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option><option value="3">3×</option></select>
+        </label>
+        <label><img src="../lucide/timer.png" alt="">定时
+          <select id="timer" aria-label="定时停止"><option value="0">关闭</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option><option value="90">90 分钟</option><option value="120">120 分钟</option></select>
+        </label>
+      </div>
+      <h2>播放列表 <small id="count"></small></h2>
+      <div id="pages" class="row" hidden>
+        <button id="prevPage" class="flat">上一页</button><span id="pageNumber"></span><button id="nextPage" class="flat">下一页</button>
+      </div>
+      <div id="queue" class="card list"></div>
+    </section>
+
+    <section id="transfer" hidden>
+      <div class="card">
+        <h1>传片到电脑</h1>
+        <p>可批量发送视频和音频，单个文件最大 64 GB。传输时请保持此页打开，手机不要锁屏。</p>
+        <input hidden id="picker" type="file" multiple accept="video/*,audio/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.wmv,.ogv,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,.weba">
+        <button id="select" class="wide primary"><img src="../lucide/file_upload.png" alt="">选择影音文件</button>
+        <div id="uploads" class="list"></div>
+      </div>
+      <h2>电脑发来的文件</h2>
+      <div id="downloads" class="card list"></div>
+    </section>
+
+    <section id="link" hidden>
+      <form class="card" id="share">
+        <h1>把链接发到电脑</h1>
+        <p>粘贴视频链接，在电脑上确认打开。</p>
+        <input type="text" inputmode="url" id="url" maxlength="4096" placeholder="粘贴视频链接或分享文字" aria-label="链接地址" required autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="wide primary" type="submit"><img src="../lucide/send.png" alt="">发送到电脑</button>
+      </form>
+    </section>
+    <nav aria-label="手机功能">
+      <button data-tab="remote" aria-current="page"><img src="../lucide/settings_remote.png" alt="">遥控</button>
+      <button data-tab="transfer"><img src="../lucide/film.png" alt="">传片</button>
+      <button data-tab="link"><img src="../lucide/link.png" alt="">发链接</button>
+    </nav>
+  </div>
+  <p id="notice" role="status" hidden></p>
+</main>
+</body>
+</html>

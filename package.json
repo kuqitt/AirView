@@ -1,0 +1,35 @@
+{
+  "name": "airview-desktop",
+  "productName": "AirView 悦投",
+  "private": true,
+  "version": "1.0.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "description": "AirView 悦投 · Windows 11 家庭投屏、传片与本地播放",
+  "homepage": "https://airview.cooskin.cc/",
+  "repository": "github:kuqitt/AirView",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "check:airplay": "node tools/check-airplay.mjs",
+    "check:updates": "node tools/check-updates.mjs",
+    "build": "npm run check && node tools/build.mjs",
+    "receiver": "node desktop/receiver/compile.mjs",
+    "desktop": "npm run build && npm run receiver && powershell -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1",
+    "watch": "node tools/build.mjs --watch",
+    "review": "node tools/review.mjs",
+    "receiver:sources": "node tools/receiver-sources.mjs"
+  },
+  "dependencies": {
+    "hls.js": "^1.7.5",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.27.0",
+    "playwright-core": "^1.56.0",
+    "typescript": "~5.9.3"
+  }
+}

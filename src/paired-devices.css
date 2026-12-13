@@ -1,0 +1,12 @@
+.paired-devices .avcast-list { max-height:330px; overflow-y:auto; }
+.paired-devices .paired-label { display:flex; align-items:center; gap:18px; }
+.paired-label bdi { min-width:0; flex:1; }
+.paired-label span { flex:none; font-variant-numeric:tabular-nums; }
+.paired-note { font-size:13px; margin:10px 4px 0; }
+.paired-warning { line-height:1.75; overflow-wrap:anywhere; }
+@container (max-width:630px) {
+  .paired-devices .avcast-list { padding-inline:14px; }
+  .paired-devices .paired-label { display:block; padding-block:9px; }
+  .paired-label bdi { display:block; }
+  .paired-devices .btn.ghost { padding-inline:6px; }
+}

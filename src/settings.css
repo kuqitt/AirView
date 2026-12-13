@@ -1,0 +1,166 @@
+.config-root {
+  container-type: inline-size;
+  padding-bottom: 24px;
+  color: var(--text);
+}
+
+.config-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(18px, 3cqw, 40px);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+
+.config-tabs button {
+  flex: 0 0 auto;
+  padding: 3px 2px 15px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  transition: color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+}
+
+.config-tabs button:hover { color: var(--text); }
+.config-tabs button[aria-current] {
+  font-weight: 600;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.config-sections {
+  display: grid;
+  gap: 24px;
+  margin-top: 22px;
+}
+
+.config-group h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.config-list.panel { padding: 0 22px; }
+.config-list > * + * { border-top: 1px solid var(--line); }
+.config-field, .config-footer, .config-license summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 59px;
+  padding: 11px 0;
+  line-height: 1.5;
+}
+
+.config-field p, .config-brand p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.config-field > :last-child { flex-shrink: 0; }
+.config-field select, .config-name, .config-key, .config-theme {
+  width: 210px;
+  min-height: 35px;
+  font-size: 13px;
+  background-color: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.config-field select { padding-block: 6px; padding-left: 11px; cursor: pointer; }
+.config-name { padding: 7px 12px; }
+.config-key, .config-theme button { cursor: pointer; }
+.config-name:focus, .config-key[aria-pressed=true], .config-field select:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--tint);
+}
+
+.config-theme {
+  display: flex;
+  width: auto;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 11px;
+  background: var(--bg);
+}
+.config-theme button {
+  min-width: 72px;
+  padding: 6px 14px;
+  background: none;
+  color: var(--muted);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.config-theme button:hover { color: var(--text); }
+.config-theme button[aria-pressed=true] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  font-weight: 600;
+}
+
+.config-range {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.config-range input[type=range] {
+  width: clamp(120px, 21cqw, 240px);
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.config-range output { min-width: 64px; text-align: right; }
+.config-key { width: auto; min-width: 110px; min-height: 32px; padding: 5px 14px; }
+.config-key:hover, .config-key[aria-pressed=true] { color: var(--accent); background: var(--tint); }
+.config-footer { justify-content: flex-end; }
+.config-brand { display: flex; align-items: center; gap: 18px; padding: 14px 0; }
+.config-brand img { object-fit: contain; }
+.config-brand h2 { font-weight: 600; font-size: 23px; }
+.config-brand p { font-size: 13px; }
+.config-license summary { cursor: pointer; list-style: none; }
+.config-license summary:hover { color: var(--accent); }
+.config-license[open] summary img { transform: rotate(180deg); }
+.config-links { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-bottom: 18px; }
+.config-links a { color: var(--accent); text-underline-offset: 4px; }
+.config-license pre {
+  margin: 0 0 18px;
+  background: var(--bg);
+  padding: 18px;
+  border-radius: 10px;
+  color: var(--muted);
+  font: 12px/1.6 Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+@container (max-width: 760px) {
+  .config-tabs { gap: 0; justify-content: space-between; }
+  .config-tabs button { font-size: 13px; padding-inline: 6px; }
+  .config-list.panel { padding-inline: 16px; }
+  .config-field { gap: 12px; }
+  .config-field select, .config-name { width: 178px; }
+  .config-theme button { min-width: 60px; padding-inline: 10px; }
+}
+
+@container (max-width: 500px) {
+  .config-field { flex-wrap: wrap; }
+  .config-tabs { gap: 12px; }
+}

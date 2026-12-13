@@ -1,0 +1,81 @@
+diff --git a/lib/mdnsd/mdnsd.c b/lib/mdnsd/mdnsd.c
+index 97a1ba6..3924cfa 100644
+--- a/lib/mdnsd/mdnsd.c
++++ b/lib/mdnsd/mdnsd.c
+@@ -476,7 +476,7 @@ static int mdns_get_default_ipv6(unsigned char addr[16], unsigned int *scope_id)
+ #endif
+ }
+ 
+-static int mdns_open_socket4(uint32_t iface_addr)
++static int mdns_open_socket4(uint32_t iface_addr, int pinned)
+ {
+     int fd;
+     int one = 1;
+@@ -500,13 +500,18 @@ static int mdns_open_socket4(uint32_t iface_addr)
+     if (iface_addr) {
+         struct in_addr iface;
+         iface.s_addr = iface_addr;
+-        setsockopt(fd, IPPROTO_IP, IP_MULTICAST_IF, (const char *) &iface, sizeof(iface));
++        if (setsockopt(fd, IPPROTO_IP, IP_MULTICAST_IF, (const char *) &iface,
++                       sizeof(iface)) == -1 && pinned) {
++            int error = SOCKET_GET_ERROR();
++            CLOSESOCKET(fd);
++            return -error;
++        }
+     }
+ 
+     memset(&addr, 0, sizeof(addr));
+     addr.sin_family = AF_INET;
+     addr.sin_port = htons(MDNS_PORT);
+-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
++    addr.sin_addr.s_addr = pinned ? iface_addr : htonl(INADDR_ANY);
+ 
+     if (bind(fd, (struct sockaddr *) &addr, sizeof(addr)) == -1) {
+         int error = SOCKET_GET_ERROR();
+@@ -520,7 +525,7 @@ static int mdns_open_socket4(uint32_t iface_addr)
+     if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP,
+                    (const char *) &mreq, sizeof(mreq)) == -1) {
+         int error = SOCKET_GET_ERROR();
+-        if (iface_addr) {
++        if (iface_addr && !pinned) {
+             mreq.imr_interface.s_addr = htonl(INADDR_ANY);
+             if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP,
+                            (const char *) &mreq, sizeof(mreq)) == 0) {
+@@ -1035,16 +1040,33 @@ int mdnsd_start(mdnsd_t *mdnsd)
+     int error4 = 0;
+     int error6 = 0;
+ 
+-    mdnsd->ipv4_addr = mdns_get_default_ipv4();
+-    mdns_get_default_ipv6(mdnsd->ipv6_addr, &mdnsd->ipv6_scope_id);
++    int pinned = 0;
++#ifdef _WIN32
++    /* AirView selects the LAN adapter. The DNS A record, socket and
++     * multicast membership must use the same address, even with a VPN. */
++    const char *address = getenv("AIRVIEW_IPV4");
++    if (address && *address) {
++        if (inet_pton(AF_INET, address, &mdnsd->ipv4_addr) != 1 ||
++            ntohl(mdnsd->ipv4_addr) < 0x01000000U ||
++            ntohl(mdnsd->ipv4_addr) >= 0xe0000000U) {
++            MUTEX_UNLOCK(mdnsd->mutex);
++            return -WSAEADDRNOTAVAIL;
++        }
++        pinned = 1;
++    }
++#endif
++    if (!pinned) {
++        mdnsd->ipv4_addr = mdns_get_default_ipv4();
++        mdns_get_default_ipv6(mdnsd->ipv6_addr, &mdnsd->ipv6_scope_id);
++    }
+ 
+-    mdnsd->sock_fd4 = mdns_open_socket4(mdnsd->ipv4_addr);
++    mdnsd->sock_fd4 = mdns_open_socket4(mdnsd->ipv4_addr, pinned);
+     if (mdnsd->sock_fd4 < 0) {
+         error4 = mdnsd->sock_fd4;
+         mdnsd->sock_fd4 = -1;
+     }
+ 
+-    mdnsd->sock_fd6 = mdns_open_socket6(mdnsd->ipv6_scope_id);
++    mdnsd->sock_fd6 = pinned ? -1 : mdns_open_socket6(mdnsd->ipv6_scope_id);
+     if (mdnsd->sock_fd6 < 0) {
+         error6 = mdnsd->sock_fd6;
+         mdnsd->sock_fd6 = -1;

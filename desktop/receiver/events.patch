@@ -1,0 +1,418 @@
+diff --git a/lib/raop.c b/lib/raop.c
+index a8e52d3..fb0d86d 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -120,6 +120,10 @@ struct raop_conn_s {
+ 
+     char *client_session_id;
+     bool authenticated;
++#ifdef _WIN32
++    // Both checks are per RTSP connection, never inferred from the device name.
++    bool airview_registered, airview_verified;
++#endif
+     bool have_active_remote;
+     sdp_t *sdp;
+ };
+@@ -485,6 +489,16 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+         handler = &http_handler_hls;
+     }
+ 
++#ifdef _WIN32
++    if (raop->callbacks.airview_paired_only &&
++        (handler == &raop_handler_pairpinstart || handler == &raop_handler_pairsetup_pin ||
++         (handler == &raop_handler_setup && !conn->airview_verified))) {
++        raop->callbacks.airview_auth(false);
++        http_response_init(*response, protocol, 403, "Forbidden");
++        http_response_set_disconnect(*response, 1);
++        goto finish;
++    }
++#endif
+     if (handler != NULL) {
+         handler(conn, request, *response, &response_data, &response_datalen);
+     } else {
+diff --git a/lib/raop.h b/lib/raop.h
+index dd9c774..951f894 100644
+--- a/lib/raop.h
++++ b/lib/raop.h
+@@ -108,6 +108,10 @@ struct raop_callbacks_s {
+     void  (*mirror_video_running)(void *cls, bool is_running);
+     void  (*report_client_request) (void *cls, char *deviceid, char *model, char *name, bool *admit);
+     void  (*display_pin) (void *cls, char * pin);
++#ifdef _WIN32
++    void  (*airview_auth)(bool accepted);
++    bool airview_paired_only;
++#endif
+     void  (*register_client) (void *cls, const char *device_id, const char *pk_str, const char *name);
+     bool  (*check_register) (void *cls, const char *pk_str);
+     const char*  (*passwd) (void *cls, int *len);
+diff --git a/lib/raop_handlers.h b/lib/raop_handlers.h
+index 8c604f6..9a5d155 100644
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -270,6 +270,9 @@ raop_handler_pairpinstart(raop_conn_t *conn,
+     if (raop->callbacks.display_pin) {
+          raop->callbacks.display_pin(raop->callbacks.cls, pin);
+     }
++#ifdef _WIN32
++    if (raop->callbacks.airview_auth) return;
++#endif
+     logger_log(raop->logger, LOGGER_INFO, "*** CLIENT MUST NOW ENTER PIN = \"%s\" AS AIRPLAY PASSWORD", pin);
+ }
+ 
+@@ -423,6 +426,9 @@ raop_handler_pairsetup_pin(raop_conn_t *conn,
+             logger_log(raop->logger, LOGGER_DEBUG, "pair-pin-setup success\n");
+         }
+         pairing_session_set_setup_status(conn->session);
++#ifdef _WIN32
++        if (raop->callbacks.airview_auth) raop->callbacks.airview_auth(true);
++#endif
+         plist_t res_root_node = plist_new_dict();
+         plist_t res_epk_node = plist_new_data((const char *) epk, 32);
+         plist_t res_authtag_node = plist_new_data((const char *) authtag, 16);
+@@ -492,6 +498,12 @@ raop_handler_pairverify(raop_conn_t *conn,
+     }
+     switch (data[0]) {
+     case 1:
++#ifdef _WIN32
++        if (raop->callbacks.airview_paired_only) {
++            conn->airview_verified = conn->airview_registered = false;
++            register_check = true;
++        }
++#endif
+         if (datalen != 4 + X25519_KEY_SIZE + ED25519_KEY_SIZE) {
+             logger_log(raop->logger, LOGGER_ERR, "Invalid pair-verify data");
+             return;
+@@ -516,6 +528,17 @@ raop_handler_pairverify(raop_conn_t *conn,
+                 free (pk64);
+             }
+ 
++#ifdef _WIN32
++            if (raop->callbacks.airview_paired_only) {
++                if (!raop->callbacks.check_register || !registered_client) {
++                    raop->callbacks.airview_auth(false);
++                    http_response_init(response, "RTSP/1.0", 403, "Forbidden");
++                    http_response_set_disconnect(response, 1);
++                    return;
++                }
++                conn->airview_registered = true;
++            }
++#endif
+             if (!registered_client) {
+                 return;
+             }
+@@ -540,7 +563,19 @@ raop_handler_pairverify(raop_conn_t *conn,
+             http_response_set_disconnect(response, 1);
+             return;
+         }
+-        logger_log(raop->logger, LOGGER_DEBUG, "pair-verify: signature is verified");	    
++#ifdef _WIN32
++        if (raop->callbacks.airview_paired_only) {
++            if (!conn->airview_registered) {
++                raop->callbacks.airview_auth(false);
++                http_response_init(response, "RTSP/1.0", 403, "Forbidden");
++                http_response_set_disconnect(response, 1);
++                return;
++            }
++            conn->airview_verified = true;
++        }
++        if (raop->use_pin && raop->callbacks.airview_auth) raop->callbacks.airview_auth(true);
++#endif
++        logger_log(raop->logger, LOGGER_DEBUG, "pair-verify: signature is verified");
+         http_response_add_header(response, "Content-Type", "application/octet-stream");
+         break;
+     }
+@@ -649,7 +684,10 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+             if (raop->callbacks.display_pin) {
+                 raop->callbacks.display_pin(raop->callbacks.cls, raop->random_pw);
+             }
+-            logger_log(raop->logger, LOGGER_INFO, "*** CLIENT MUST NOW ENTER PIN = \"%s\" AS AIRPLAY PASSWORD", raop->random_pw);
++#ifdef _WIN32
++            if (!raop->callbacks.airview_auth)
++#endif
++                logger_log(raop->logger, LOGGER_INFO, "*** CLIENT MUST NOW ENTER PIN = \"%s\" AS AIRPLAY PASSWORD", raop->random_pw);
+             raop->auth_fail_count++;
+         }
+         if (len && !conn->authenticated) {
+@@ -692,6 +730,9 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+                     free(raop->nonce);
+                     raop->nonce = NULL;
+                 }
++#ifdef _WIN32
++                if (conn->authenticated && raop->callbacks.airview_auth) raop->callbacks.airview_auth(true);
++#endif
+                 logger_log(raop->logger, LOGGER_INFO, "Client authentication %s", (conn->authenticated ? "success" : "failure"));
+             }
+             if (!conn->authenticated) {
+diff --git a/uxplay.cpp b/uxplay.cpp
+index e02ef8f..3af5a70 100644
+--- a/uxplay.cpp
++++ b/uxplay.cpp
+@@ -219,6 +219,89 @@ static std::string mux_filename = "recording";
+ static bool raspberry_pi_hls_support = false;
+ static std::string custom_profile_string = "";
+ 
++#ifdef _WIN32
++// AirView owns the redirected pipes. Keep arbitrary console text (including
++// client-supplied metadata) separate from the machine-readable event channel.
++static FILE *airview = NULL;
++static GMutex airview_lock;
++static unsigned airview_state = 0;
++static bool airview_paired_only = false;
++enum AirViewState { AV_PIN=1, AV_AUTH=2, AV_CLIENT=4, AV_AUDIO=8, AV_VIDEO=16, AV_DENIED=32 };
++
++static void airview_emit(const char *event, unsigned state = 0, const char *value = NULL) {
++    if (!airview) return;
++    g_mutex_lock(&airview_lock);
++    bool send = true;
++    if (state == AV_PIN) {
++        airview_state = AV_PIN;
++    } else if (state) {
++        // A disconnect can race a final buffer from a retiring RTP thread.
++        if ((state == AV_AUDIO || state == AV_VIDEO) && !(airview_state & AV_CLIENT)) send = false;
++        if (airview_state & state) send = false;
++        if (send) airview_state |= state;
++    } else if (!strcmp(event, "IDLE")) {
++        send = airview_state != 0;
++        airview_state = 0;
++    }
++    if (send) {
++        fprintf(airview, "AIRVIEW %s%s%s\n", event, value ? " " : "", value ? value : "");
++        fflush(airview);
++    }
++    g_mutex_unlock(&airview_lock);
++}
++
++static void airview_auth(bool accepted) {
++    if (accepted) airview_emit("AUTH", AV_AUTH);
++    else airview_emit("DENIED", AV_DENIED);
++}
++
++static void airview_initialize(void) {
++    // Read the literal UTF-16 value: g_getenv also expands %variables% on Windows.
++    // The RAOP instance label includes twelve hex digits and '@' (63 octets total).
++    wchar_t wide[51];
++    char name[51];
++    DWORD chars = GetEnvironmentVariableW(L"AIRVIEW_NAME", wide, G_N_ELEMENTS(wide));
++    if (!chars) return;
++    if (chars >= G_N_ELEMENTS(wide) ||
++        !WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1, name, sizeof(name), NULL, NULL) ||
++        strpbrk(name, ".\r\n")) {
++        fprintf(stderr, "Invalid AIRVIEW_NAME\n");
++        exit(1);
++    }
++    server_name = name;
++    do_append_hostname = false;
++    airview_paired_only = !g_strcmp0(g_getenv("AIRVIEW_PAIRED_ONLY"), "1");
++    const int channel = _dup(_fileno(stdout));
++    if (channel < 0 || _dup2(_fileno(stderr), _fileno(stdout)) != 0 ||
++        !(airview = _fdopen(channel, "wb"))) {
++        fprintf(stderr, "AirView output pipe unavailable\n");
++        exit(1);
++    }
++}
++
++// Called by the existing 100 ms GLib timer. Read only bytes known to be
++// available; the parent's redirected stdin closing also ends the receiver.
++static bool airview_quit_requested(void) {
++    static std::string line;
++    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
++    if (GetFileType(input) != FILE_TYPE_PIPE) return false;
++    DWORD pending = 0, got = 0;
++    if (!PeekNamedPipe(input, NULL, 0, NULL, &pending, NULL)) return true;
++    if (pending == 0) return false;
++    char buf[64];
++    if (!ReadFile(input, buf, std::min<DWORD>(pending, sizeof(buf)), &got, NULL) || !got) return true;
++    for (DWORD i = 0; i < got; ++i) {
++        if (buf[i] == '\n') {
++            if (line == "quit") return true;
++            line.clear();
++        } else if (buf[i] != '\r' && line.size() <= 4) {
++            line.push_back(buf[i]);
++        }
++    }
++    return false;
++}
++#endif
++
+ //Support for D-Bus-based screensaver inhibition (org.freedesktop.ScreenSaver) 
+ static unsigned int scrsv = 0;
+ #ifdef DBUS 
+@@ -684,6 +767,13 @@ static gboolean feedback_callback(gpointer loop) {
+ }
+ 
+ static gboolean reset_callback(gpointer loop) {
++#ifdef _WIN32
++    if (airview && airview_quit_requested()) {
++        relaunch_video = false;
++        g_main_loop_quit((GMainLoop *) loop);
++        return TRUE;
++    }
++#endif
+     if (reset_loop) {
+         g_main_loop_quit((GMainLoop *) loop);
+     }
+@@ -2712,6 +2802,12 @@ extern "C" int video_set_codec_and_size(void *cls, video_codec_t codec, unsigned
+ }
+ 
+ extern "C" void display_pin(void *cls, char *pin) {
++#ifdef _WIN32
++    if (airview) {
++        airview_emit("PIN", AV_PIN, pin);
++        return;
++    }
++#endif
+     int margin = 10;
+     int spacing = 3;
+     char *image = create_pin_display(pin, margin, spacing);
+@@ -2761,6 +2857,9 @@ extern "C" void conn_destroy (void *cls) {
+     open_connections--;
+     LOGD("Open connections: %i", open_connections);
+     if (open_connections == 0) {
++#ifdef _WIN32
++        airview_emit("IDLE");
++#endif
+         remote_clock_offset = 0;
+         if (use_audio) {
+             audio_renderer_stop();
+@@ -2800,6 +2899,14 @@ extern "C" void conn_reset (void *cls, int reason) {
+ }
+ 
+ extern "C" void report_client_request(void *cls, char *deviceid, char * model, char *name, bool *admit) {
++#ifdef _WIN32
++    if (airview) {
++        const char *label = (name && *name && strlen(name) <= 256 && g_utf8_validate(name, -1, NULL)) ? name : "iPhone";
++        gchar *encoded = g_base64_encode((const guchar *) label, strlen(label));
++        airview_emit("CLIENT", AV_CLIENT, encoded);
++        g_free(encoded);
++    }
++#endif
+     LOGI("connection request from %s (%s) with deviceID = %s\n", name, model, deviceid ? deviceid : "(no DeviceID)");
+     if (restrict_clients && deviceid) {
+         *admit = check_client(deviceid);
+@@ -2824,6 +2931,9 @@ extern "C" void report_client_request(void *cls, char *deviceid, char * model, c
+ }
+ 
+ extern "C" void audio_process (void *cls, raop_ntp_t *ntp, audio_decode_struct *data) {
++#ifdef _WIN32
++    if (use_audio && data->data && data->data_len > 0) airview_emit("AUDIO", AV_AUDIO);
++#endif
+     if (dump_audio) {
+         dump_audio_to_file(data->data, data->data_len, (data->data)[0] & 0xf0);
+     }
+@@ -2859,6 +2969,11 @@ extern "C" void audio_process (void *cls, raop_ntp_t *ntp, audio_decode_struct *
+ }
+ 
+ extern "C" void video_process (void *cls, raop_ntp_t *ntp, video_decode_struct *data) {
++#ifdef _WIN32
++    // raop_rtp_mirror marks a malformed or undecryptable NAL with byte 0x01.
++    if (use_video && data->data && data->data_len > 0 && !data->data[0] && data->nal_count > 0)
++        airview_emit("VIDEO", AV_VIDEO);
++#endif
+     if (dump_video) {
+         dump_video_to_file(data->data, data->data_len);
+     }
+@@ -3250,6 +3365,12 @@ static int start_raop_server (unsigned short display[5], unsigned short tcp[3],
+     raop_cbs.audio_set_progress = audio_set_progress;
+     raop_cbs.report_client_request = report_client_request;
+     raop_cbs.display_pin = display_pin;
++#ifdef _WIN32
++    if (airview) {
++        raop_cbs.airview_auth = airview_auth;
++        raop_cbs.airview_paired_only = airview_paired_only;
++    }
++#endif
+     raop_cbs.register_client = register_client;
+     raop_cbs.check_register = check_register;
+     raop_cbs.passwd = passwd;
+@@ -3301,6 +3422,13 @@ static int start_raop_server (unsigned short display[5], unsigned short tcp[3],
+ 
+     raop_port = raop_get_port(raop);
+     raop_start_httpd(raop, &raop_port);
++#ifdef _WIN32
++    if (airview && !raop_is_running(raop)) {
++        raop_destroy(raop);
++        raop = NULL;
++        return -1;
++    }
++#endif
+     raop_set_port(raop, raop_port);
+ 
+     /* use raop_port for airplay_port (instead of tcp[2]) */
+@@ -3430,11 +3558,12 @@ int main (int argc, char *argv[]) {
+ 
+ #ifdef _WIN32
+     /* initialise Windows kernel qpc frequency for recv timestamping */
++    airview_initialize();
+     ntp_global_init();
+ #endif
+ 
+ #ifdef _WIN32
+-    if (!SetConsoleCtrlHandler(CtrlHandler, TRUE)) {
++    if (!airview && !SetConsoleCtrlHandler(CtrlHandler, TRUE)) {
+         LOGE("Could not set control handler");
+         exit(1);
+     }
+@@ -3481,11 +3610,22 @@ int main (int argc, char *argv[]) {
+     } else {	
+         config_file = find_uxplay_config_file();
+     }
++#ifdef _WIN32
++    if (airview) config_file.clear(); // Ignore user .uxplayrc in managed mode.
++#endif
+     if (config_file.length()) {
+         read_config_file(config_file.c_str(), argv[0]);
+     }
+     parse_arguments (argc, argv);
+ 
++#ifdef _WIN32
++    if (airview_paired_only && (pin_pw != 1 || !registration_list || pairing_register.empty() ||
++                                keyfile.empty() || keyfile == "0")) {
++        fprintf(stderr, "Paired-only mode requires -pin -reg <file> -key <file>\n");
++        exit(1);
++    }
++#endif
++
+ #if !defined(__APPLE__) || !defined(UXPLAY_HAVE_APPLE_P2P)
+     if (peer_to_peer) {
+         fprintf(stderr, "option -p2p requires macOS and the Apple Bonjour DNS-SD backend\n");
+@@ -3676,6 +3816,9 @@ int main (int argc, char *argv[]) {
+             std::string line;
+             while (std::getline(file, line)) {
+                 /*32 bytes pk -> base64 -> strlen(pk64) = 44 chars = line[0:43]; add '\0' at line[44] */ 
++#ifdef _WIN32
++                if (airview && (line.size() < 45 || line[44] != ',')) continue;
++#endif
+                 line[44] = '\0';
+                 std::string pk = line.c_str();
+                 registered_keys.push_back(key.assign(pk));
+@@ -3812,10 +3955,16 @@ int main (int argc, char *argv[]) {
+         stop_dnssd();
+         cleanup();
+     }
++#ifdef _WIN32
++    airview_emit("READY");
++#endif
+     reconnect:
+     compression_type = 0;
+     close_window = new_window_closing_behavior;
+     main_loop();
++#ifdef _WIN32
++    airview_emit("IDLE");
++#endif
+     if (relaunch_video) {
+         if (reset_httpd) {
+             raop_stop_httpd(raop);
+@@ -3840,6 +3989,13 @@ int main (int argc, char *argv[]) {
+         if (reset_httpd) {
+             unsigned short port = raop_get_port(raop);
+             raop_start_httpd(raop, &port);
++#ifdef _WIN32
++            if (airview && !raop_is_running(raop)) {
++                stop_raop_server();
++                stop_dnssd();
++                cleanup();
++            }
++#endif
+             raop_set_port(raop, port);
+         }
+         if (mux_to_file) {

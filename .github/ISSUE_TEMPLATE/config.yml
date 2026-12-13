@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 私密报告安全问题
+    url: https://github.com/kuqitt/AirView/security/advisories/new
+    about: 请不要在公开讨论中贴出密钥、配对信息或漏洞复现细节。
+  - name: 安装与使用排障
+    url: https://github.com/kuqitt/AirView/blob/main/docs/troubleshooting.md
+    about: 先检查连接、黑屏、传输和升级的常见原因。

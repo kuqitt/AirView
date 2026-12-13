@@ -1,0 +1,178 @@
+.avcast-root, .avcast-dialog {
+  container-type: inline-size;
+  color: var(--text);
+}
+
+.avcast-root {
+  display: grid;
+  gap: 20px;
+  padding-bottom: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.avcast-methods {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.avcast-methods button, .avcast-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 150ms, background 150ms;
+}
+
+.avcast-methods button:hover { background: var(--raised); color: var(--text); }
+.avcast-methods button[aria-pressed=true] { background: var(--tint); color: var(--accent); }
+.avcast-methods [aria-pressed=true] .ico, .avcast-signal .ico {
+  filter: brightness(0) saturate(100%) invert(52%) sepia(46%) saturate(4210%) hue-rotate(332deg) brightness(110%);
+}
+
+.avcast-panel { overflow: hidden; }
+.avcast-content { display: grid; grid-template-columns: 46% 1fr; }
+.avcast-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0f1014;
+  overflow: hidden;
+}
+
+.avcast-visual > img {
+  display: block;
+  width: 100%;
+  max-width: 530px;
+  object-fit: contain;
+  margin-top: -1%;
+}
+
+.avcast-caption {
+  z-index: 1;
+  margin-top: -4%;
+  margin-bottom: 18px;
+  max-width: 95%;
+  color: #fffcfc;
+}
+.avcast-caption .ibtn { flex-shrink: 0; }
+.avcast-caption .ico { filter: brightness(0) invert(1); opacity: .82; }
+.avcast-caption span { font-size: 12px; color: #acacb5; white-space: nowrap; }
+.avcast-caption strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.avcast-running { color: var(--muted); font-size: 13px; text-align: left; white-space: nowrap; }
+.avcast-running .ellipsis { color: var(--green); margin-right: auto; }
+.avcast-running:hover { color: var(--text); }
+
+.avcast-guide {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 23px;
+  padding: 27px clamp(22px, 3.7cqw, 56px);
+  min-width: 0;
+}
+.avcast-guide h2 { font-size: 20px; font-weight: 600; }
+.avcast-help { gap: 5px; padding: 4px 0; font-size: 13px; }
+.avcast-help:hover { color: var(--text); }
+.avcast-steps {
+  display: grid;
+  margin: 0;
+  padding: 0 0 0 29px;
+  list-style: decimal-leading-zero;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.avcast-steps li { padding-left: 7px; }
+.avcast-steps li::marker { color: var(--accent); font: 600 13px 'Segoe UI', sans-serif; }
+.avcast-steps strong { font-weight: 600; }
+.avcast-note { color: var(--muted); line-height: 1.75; font-size: 13px; }
+.avcast-guide .avcast-note { padding-top: 15px; border-top: 1px solid var(--line); }
+.avcast-pin { flex-wrap: wrap; justify-content: space-between; background: var(--tint); padding: 12px 16px; border-radius: 10px; }
+.avcast-pin strong { color: var(--accent); font: 700 30px/1.2 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+.avcast-mirror-info { align-items: start; gap: 12px; color: var(--muted); font-size: 13px; line-height: 1.7; padding: 0 4px; }
+.avcast-mirror-info .ico { opacity: .7; }
+.avcast-permission { gap: 12px; padding-inline: 4px; color: var(--muted); font-size: 13px; }
+.avcast-permission .btn { height: 32px; padding-inline: 12px; color: var(--text); }
+.avcast-wired { gap: 12px; padding-inline: 4px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+.avcast-wired > span { margin-right: auto; }
+.avcast-wired .btn { height: 34px; padding-inline: 13px; color: var(--text); }
+.avcast-wired span .ico { opacity: .74; }
+.avcast-diagnostic-state { padding: 14px 16px; border-radius: 10px; background: var(--raised); overflow-wrap: anywhere; user-select: text; }
+.avcast-diagnostic-state p { margin-top: 4px; }
+
+.avcast-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 20px 25px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.avcast-status .row { gap: 8px; }
+.avcast-status strong { font-size: 16px; font-weight: 600; }
+.avcast-status small { color: var(--accent); background: var(--tint); font-size: 12px; padding: 2px 7px; border-radius: 5px; }
+.avcast-status p { color: var(--muted); font-size: 13px; padding-top: 6px; padding-left: 28px; }
+.avcast-live .avcast-status { min-width: min(240px, 100%); overflow-wrap: anywhere; }
+.avcast-live .avcast-status strong { flex: none; }
+.avcast-live .avcast-status p { user-select: text; }
+.avcast-live .avcast-status .avcast-invalid { color: var(--accent); }
+.avcast-meta { display: flex; flex-wrap: wrap; row-gap: 4px; font-variant-numeric: tabular-nums; }
+.avcast-meta span + span { border-left: 1px solid var(--line); padding-left: 11px; margin-left: 11px; }
+.avcast-signal { display: flex; }
+.avcast-signal:is(.avcast-waiting, .avcast-linked) .ico {
+  filter: brightness(0) saturate(100%) invert(77%) sepia(57%) saturate(407%) hue-rotate(92deg) brightness(91%);
+}
+.avcast-off .ico { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .avcast-retrying { animation: avcast-spin 1.15s linear infinite; }
+  @keyframes avcast-spin { to { transform: rotate(360deg); } }
+}
+
+.avcast-management { margin: 1px 0 10px; }
+.avcast-management h3 { font-size: 17px; font-weight: 600; }
+.avcast-management h3 span { margin-left: 7px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.avcast-list { padding: 0 22px; }
+.avcast-list > .row { min-height: 58px; gap: 15px; }
+.avcast-list > .row + .row { border-top: 1px solid var(--line); }
+.avcast-list .muted { font-size: 13px; }
+.avcast-list > .row > .ico { opacity: .76; }
+
+.avcast-dialog .avcast-methods { display: grid; grid-template-columns: 1.3fr 1.1fr 1fr .85fr; gap: 2px; }
+.avcast-dialog .avcast-methods button { gap: 5px; padding: 10px 3px; font-size: 13px; }
+.avcast-dialog .avcast-steps { margin-top: 8px; }
+.avcast-end { justify-content: end; border-top: 1px solid var(--line); padding-top: 18px; }
+.avcast-checks { display: grid; gap: 12px; }
+.avcast-checks label { display: flex; align-items: center; gap: 10px; color: var(--muted); cursor: pointer; }
+.avcast-checks input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; flex: none; margin: 0; }
+
+@container (max-width: 820px) {
+  .avcast-content { grid-template-columns: 42% 1fr; }
+  .avcast-guide { gap: 16px; padding: 21px; }
+  .avcast-guide h2 { font-size: 18px; }
+  .avcast-steps { gap: 11px; }
+  .avcast-session { padding: 16px 20px; }
+  .avcast-caption { margin-top: 0; margin-bottom: 0; }
+  .avcast-methods button { padding: 10px 13px; }
+}
+@container (max-width: 630px) {
+  .avcast-content { grid-template-columns: 1fr; }
+  .avcast-visual > img { width: 285px; }
+  .avcast-caption { margin-bottom: 12px; }
+  .avcast-session { align-items: start; }
+  .avcast-wired > span { width: 100%; }
+}
+@container (max-width: 420px) {
+  .avcast-dialog .avcast-methods { grid-template-columns: 1fr 1fr; }
+  .avcast-actions { flex-wrap: wrap; }
+}

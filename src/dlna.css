@@ -1,0 +1,24 @@
+.dlna-session .avcast-status { overflow: hidden; }
+.dlna-session .avcast-actions { flex-wrap: wrap; }
+.dlna-offer .dialog-head { gap: 12px; }
+.dlna-offer-source {
+  display: grid;
+  gap: 9px;
+  padding: 16px 18px;
+  background: var(--raised);
+  border-radius: 12px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.dlna-offer-source strong {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 5px;
+  max-height: 4.5em;
+  line-height: 1.5;
+  overflow-y: auto;
+}
+.dlna-offer-source div { display: grid; grid-template-columns: 70px minmax(0, 1fr); font-size: 13px; }
+.dlna-offer-source span, .dlna-offer p { color: var(--muted); }
+.dlna-offer-source bdi { font-variant-numeric: tabular-nums; }
+.dlna-offer p { margin: 15px 1px 22px; font-size: 13px; line-height: 1.75; }

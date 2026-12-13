@@ -1,0 +1,41 @@
+.player { --line:#ffffff1b; --dim:#ffffff4d; --raised:#303135; --hover:#ffffff16; --accent:#ff663d; --tint:#ff693723; background:#070809; color:#fff; overflow:hidden; height:100%; position:relative; }
+.screen,.privacy { position:absolute; inset:0; display:grid; place-items:center; background:black; overflow:hidden; }
+.frame { position:relative; width:min(100vw,177.78vh); aspect-ratio:16/9; overflow:hidden; }
+.frame>img { width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.frame>img.rotated { position:absolute; left:50%; top:50%; width:auto; height:min(100vw,177.78vh); transform:translate(-50%,-50%) rotate(90deg); }
+.frame.portrait { width:min(100vw,56.25vh); aspect-ratio:9/16; }
+.frame.fill { width:100%; height:100%; }
+.sound-art { align-items:center; text-align:center; }
+.sound-art>div { width:min(48vh,60vw); aspect-ratio:1; overflow:hidden; border-radius:18px; box-shadow:0 10px 100px #b8683a4f; }
+.sound-art p { color:#aaa; }
+.captions { position:absolute; bottom:17%; width:96%; text-align:center; font-weight:600; text-shadow:0 1px 4px #000,1px 1px 5px #000; }
+.player .caption,.mini-caption { padding:0 15px 12px 22px; background:linear-gradient(#000b,transparent); position:absolute; top:0; left:0; right:0; }
+.player .play-source { margin-left:5px; font-size:12px; padding:3px 9px; background:#ffffff14; border:1px solid var(--line); border-radius:5px; color:#dedfe3; }
+.transport { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(transparent,#050506d6 65%); padding:48px 30px 20px; }
+.transport .controls { height:44px; margin-top:3px; gap:clamp(4px,1vw,18px); }
+.elapsed { font:500 14px/20px 'Segoe UI'; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.elapsed span { color:#bbb; }
+.audio-level { gap:3px; }
+.audio-level .range { width:clamp(50px,6vw,100px); }
+.speed-btn { padding:8px; }
+.speed-btn:hover { color:var(--accent); }
+.player-menu { position:absolute; right:30px; bottom:100px; max-height:calc(100% - 180px); width:320px; overflow:auto; background:#15161af2; backdrop-filter:blur(22px); box-shadow:0 12px 45px #0005; border:1px solid var(--line); padding:16px 20px 23px; border-radius:14px; }
+.player-menu .player-field { gap:9px; }
+.choices { display:flex; flex-wrap:wrap; gap:8px; }
+.choices button { font-size:13px; border-radius:6px; padding:8px 13px; background:var(--raised); }
+.choices button i { display:inline-block; margin-left:5px; width:9px; height:9px; border-radius:50%; }
+.choices button:is(:hover,[aria-pressed=true]),.queue-item[aria-pressed=true] { background:var(--tint);color:var(--accent); }
+.queue-item { width:100%; text-align:left; padding:8px; border-radius:9px; }
+.queue-item>div { width:92px; aspect-ratio:1.7; overflow:hidden; border-radius:6px; }
+.queue-item small { display:block; color:#aaa; font-size:12px; margin-top:5px; }
+.queue-item:hover { background:var(--hover); }
+.privacy { background:#000; }
+.mini-caption { padding:6px 10px 10px; }
+.mini .transport { padding:22px 14px 4px; }
+.mini .controls { gap:3px; margin:0; height:34px; }
+.mini .controls .ibtn { width:31px; }
+.mini .elapsed { font-size:12px; }
+.controls .audio-level { flex:none; }
+@media(max-width:1130px){ .transport {padding-inline:17px}.controls.row{gap:5px}.audio-level .range {width:58px}.speed-btn{padding:5px;} }
+@media(max-width:900px){.controls .audio-level .range,.controls .ibtn[aria-label=下一个],.controls .ibtn[aria-label=收藏],.controls .ibtn[aria-label=取消收藏]{display:none}.player-menu{max-height:calc(100% - 145px);bottom:85px;right:12px;}}
+@media(max-width:590px){.controls .elapsed span{display:none;}.controls .ibtn{width:28px;}.controls{overflow-x:auto;}.player .caption{padding:0 12px;}}
