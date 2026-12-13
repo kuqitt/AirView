@@ -1,11 +1,12 @@
-import {createContext, useContext, type ButtonHTMLAttributes, type ReactNode} from 'react'
+import {createContext, useContext, type ComponentProps, type ReactNode} from 'react'
 import {media, type Page, type Modal, type Mode, type Value, type WindowCommand, type WindowState} from './media'
 import type {Deck} from './deck'
 
 export type AirPlayState={
   state:'preview'|'idle'|'starting'|'ready'|'connecting'|'streaming'|'error'|'stopping'
   name:string;message:string;address:string;pin:string;device:string;video:boolean;audio:boolean
-  width?:number;height?:number;privacy?:boolean
+  width?:number;height?:number;viewWidth?:number;viewHeight?:number
+  mirrorMode?:'smart'|'original'|'fill'|'manual';fullscreen?:boolean;mini?:boolean;privacy?:boolean
   firewall:'checking'|'unknown'|'allowed'|'needed'; firewallMessage:string
 }
 export type ReceiverAction='start'|'stop'|'restart'|'code'|'show'|'hide'|'layout'|'firewall'
@@ -28,7 +29,7 @@ export function Icon({name,size=18,className=''}:{name:string,size?:number,class
   const src=material.has(name) ? 'icons' : 'lucide'
   return <img alt="" aria-hidden="true" draggable={false} className={`ico ${className} ${src}`} src={`./${src}/${name}.png`} width={size} height={size}/>
 }
-type ButtonProps=ButtonHTMLAttributes<HTMLButtonElement> & {icon?:string; kind?:'ghost'|'primary'|'soft';size?:number}
+type ButtonProps=ComponentProps<'button'> & {icon?:string; kind?:'ghost'|'primary'|'soft';size?:number}
 export function Button({icon,kind='soft',children,className='',size=17,...rest}:ButtonProps){
   return <button className={`btn ${kind} ${className}`} {...rest}>{icon && <Icon name={icon} size={size}/>}{children}</button>
 }

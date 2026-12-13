@@ -60,6 +60,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Update installer compilation failed.' }
     "/resource:$key,AirView.UpdateKey" $assemblyVersion "$PSScriptRoot\UpdateRelease.cs" "$PSScriptRoot\UpdateClient.cs" "$PSScriptRoot\UpdateTransport.cs" `
     "/reference:$WebRoot\Microsoft.Web.WebView2.Core.dll" `
     "/reference:$WebRoot\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\AirView.cs" "$PSScriptRoot\AirPlayReceiver.cs" "$PSScriptRoot\PairingPrompt.cs" "$PSScriptRoot\LanFirewall.cs" `
+    "$PSScriptRoot\MirrorAnalysis.cs" "$PSScriptRoot\MirrorFrames.cs" "$PSScriptRoot\MirrorChrome.cs" "$PSScriptRoot\MirrorViewport.cs" "$PSScriptRoot\MirrorWindow.cs" "$PSScriptRoot\MirrorCrop.cs" `
     "$PSScriptRoot\PhoneHub.cs" "$PSScriptRoot\DlnaReceiver.cs" "$PSScriptRoot\MediaLibrary.cs" "$PSScriptRoot\DesktopOptions.cs" "$PSScriptRoot\PairedDevices.cs" "$PSScriptRoot\UsageStats.cs"
 if ($LASTEXITCODE -ne 0) { throw 'AirView compilation failed.' }
 Write-Output "Built $target"

@@ -2,7 +2,7 @@
 
 [官网下载](https://airview.cooskin.cc/) · [GitHub 发布页与对应源码](https://github.com/kuqitt/AirView/releases/latest) · [隐私与数据](privacy.md) · [许可说明](license.md)
 
-适用于 AirView 悦投 1.0.2，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
+适用于 AirView 悦投 1.1.0，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
 
 电脑插网线，iPhone 连接同一路由器的主 Wi-Fi，手机不用装配套 App。按你想看的内容选择入口：
 
@@ -15,9 +15,9 @@
 
 ## 下载与安装
 
-**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.0.2-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Setup-x64.exe) 下载 `AirView-1.0.2-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
+**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.1.0-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Setup-x64.exe) 下载 `AirView-1.1.0-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
 
-1. 如需校验，下载同名的 `AirView-1.0.2-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.0.2-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.0.2-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
+1. 如需校验，下载同名的 `AirView-1.1.0-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.1.0-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.1.0-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
 2. 双击安装程序。默认只为当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\AirView`。也可选其他可写的独立本地目录，路径可含中文和空格，例如 `D:\影音工具\AirView 悦投`。
 3. 在「设置快捷方式」页，桌面和开始菜单默认都勾选，可以分别取消。完成时可以选择立即运行。若两项都取消，请从安装目录打开 `AirView.exe`。
 
@@ -28,7 +28,7 @@
   <img src="images/wizard-shortcuts.png" width="48%" alt="桌面和开始菜单快捷方式可分别勾选">
 </p>
 
-**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.0.2-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Win11-x64.zip.sha256)。
+**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.1.0-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Win11-x64.zip.sha256)。
 
 文件名含 `receiver-sources` 的压缩包和 GitHub 自动生成的 `Source code` 供开发者使用。Windows 11 通常已带 WebView2；启动提示缺失时可安装微软的 [Evergreen WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -48,10 +48,10 @@
 2. 首页点「开始投屏」，或在「无线投屏 → iPhone / iPad」点「开启接收」。等待电脑显示「等待设备连接」。也可运行 `AirView.exe --receive` 直接开启接收。
 3. 首次接收或从旧版升级时，Windows 可能会询问是否允许「AirView 悦投」访问网络。在家中网络上确认允许。如果投屏页提示防火墙阻止连接，可点「允许家庭网络」，在 Windows 管理员授权窗口中确认。回到手机，重新打开镜像列表。
 4. iPhone 连接同一路由器的主 Wi-Fi，从右上角下拉控制中心，点两个重叠矩形的「屏幕镜像」，选「AirView 客厅」或你设置的设备名。如果手机提示输入「AirPlay 密码」，请填电脑置顶窗口里的[四位验证码](#airplay-验证码)。
-5. 先在「照片」中播放一段自己拍的有声视频。画面会打开在独立的镜像窗口中，声音从 Windows 默认音频设备输出。镜像窗口可按 `Alt + Enter` 切换全屏，最小化后可在悦投点「显示画面」。
+5. 在「照片」中播放一段自己拍的有声视频，确认「AirView 悦投」镜像窗口有画面，Windows 默认音频设备有声音。横向视频开始播放后，观察窗口是否[跟随画面切换](#镜像窗口与智能观影)。最小化后可在悦投点「显示画面」。
 6. 在手机上选择「停止镜像」后，电脑可继续等待连接。电脑端点「停止接收」或退出悦投则关闭接收程序。
 
-镜像前建议打开 iPhone 的专注模式，避免通知同步到大屏。音频入口共用 AirPlay 接收器，使用 Windows 默认输出设备。可在设置里选显示器、开启横屏自动全屏。若已开启关闭窗口后留在托盘，右键托盘图标选择退出才能关闭程序。
+镜像前建议打开 iPhone 的专注模式，避免通知同步到大屏。音频入口共用 AirPlay 接收器，使用 Windows 默认输出设备。若已开启关闭窗口后留在托盘，右键托盘图标选择退出才能关闭程序。
 
 ### AirPlay 验证码
 
@@ -65,6 +65,37 @@
 4. 在手机控制中心打开「屏幕镜像」，重新选择「AirView 客厅」或你设置的设备名，按提示输入电脑当前显示的四位数字。
 
 已配对设备按原来的规则连接，无需删除配对记录。「每次连接时验证」会在连接时要求验证码；「仅允许已配对设备」不接受新设备配对。
+
+## 镜像窗口与智能观影
+
+在视频 App 里点全屏后，iPhone 有时仍会发来竖屏画面，横向影片夹在上下两块黑边之间。悦投在电脑上检查画面边缘和连续变化，尝试找到实际播放区域。让影片播放片刻，等手机上的进度条和按钮收起。若画面方向正确，只是占屏太小，先试「智能适配」。画面本身侧着时再按 `R` 旋转。
+
+在「设置 → 画面 → AirPlay 屏幕镜像」中调整「观影模式」和「镜像画幅」。连接时也可以在「无线投屏 → iPhone / iPad」切换观影模式。
+
+| 选项 | 适合的场景 | 电脑上的变化 |
+| --- | --- | --- |
+| 智能观影（默认） | 追剧时偶尔切到其他 App | 横向画面持续播放后自动全屏，尽量避免在静态页面抢占屏幕 |
+| 横屏即全屏 | 相册、演示、横屏应用 | 识别到横屏后直接全屏，无需等到视频开始播放 |
+| 仅跟随画幅 | 一边投屏一边在电脑上工作 | 窗口随横竖画幅调整，由你决定何时全屏 |
+
+把鼠标移到画面上，打开工具栏的「画面比例」。窗口较窄时可在「更多操作」里找。**智能适配**会尝试裁掉稳定的对称黑边，尽量保留字幕和弹幕。**原始比例**保留完整的镜像画面，适合演示或看边缘字幕。**填满屏幕**按比例放大到铺满窗口，可能裁掉画面边缘。选**手动调整**可自行缩放和平移，也可打开「手动裁边」调节各边的裁切范围。
+
+放大后按住鼠标左键拖动画面即可平移。按 `Esc` 退出全屏，悦投会在这一段横屏播放期间保持窗口模式。回到竖屏再开横向视频，或按 `Ctrl + 0`，即可恢复自动判断。工具栏的画幅选择仅用于本次连接，默认值在「设置 → 画面」里修改。旧版中明确关闭过横屏全屏的用户，升级后会保留「仅跟随画幅」，追剧时可切换为「智能观影」。
+
+自动判断只依据电脑收到的图像。很暗的场景、静止画面、非对称黑边、弹幕和 App 按钮都可能影响识别。影片和显示器比例不同时，上下或两侧仍可能留边。全屏只改变显示范围，清晰度由片源和实际传输决定。
+
+点击镜像窗口后可以使用以下快捷键。播放、暂停、换集和拖动进度仍在手机上操作。
+
+| 操作 | 快捷键或鼠标 |
+| --- | --- |
+| 切换全屏 / 退出全屏 | 双击画面、`F` 或 `Alt + Enter` / `Esc` |
+| 切换悬浮小窗 / 切换置顶 | `P` / `T` |
+| 调节镜像音量 / 静音或恢复 | 滚轮 / `M` |
+| 顺时针旋转 90° / 缩放 / 恢复自动适配 | `R` / `Ctrl + 滚轮` / `Ctrl + 0` |
+| 暂时遮住画面，保留声音 | `Ctrl + H`，回到悦投主界面点「恢复画面」 |
+| 保存当前可见的镜像画面 | `Ctrl + S`，图片保存在 Windows「图片 → AirView」 |
+
+在「设置 → 常规」中可以选择「播放显示器」和「播放期间阻止电脑休眠」。把镜像窗口拖到另一块屏幕，悦投也会记住选择。在「设置 → 画面」中可按需开启「全屏观影时最小化主窗口」和「换集时保持全屏」。断开本次镜像后，接收器可继续等待下一次连接。要让电脑停止接收，请在主界面点「停止接收」。
 
 ## 看长片、传视频和遥控
 
@@ -99,7 +130,7 @@
 - **从免安装版或内测版迁移**：先在旧版关闭开机启动，从托盘退出，再按上方步骤安装，或将新版 ZIP 完整解压到另一个文件夹。同一 Windows 用户的资料保存在程序目录之外。确认新版运行正常后再移除旧副本。如需开机启动，在新版重新开启。换路径后可能要重新允许访问家庭网络。0.3.0 和更早的版本没有在线更新入口。
 - **卸载安装版**：从托盘退出悦投，打开 Windows「设置 → 应用 → 已安装的应用」，找到「AirView 悦投」，点右侧「… → 卸载」。卸载会保留个人设置和影片。若设置过开机启动，只移除指向这份安装副本的悦投启动项。
 - **移除免安装版**：先在悦投设置里取消这份副本的开机启动，从托盘退出后删除解压目录。之前若手动配置过防火墙规则，可在「高级安全 Windows Defender 防火墙 → 入站规则」核对程序路径，只移除对应的悦投规则。
-- **另行清空个人资料**：确认所有悦投副本均已退出且不再需要配对、索引和偏好后，再删除 `%LOCALAPPDATA%\AirView`。这会影响同一用户的所有副本。接收的影片另存在「视频 → AirView」里，请按需保留或移走。不要把接收器身份文件发给其他人。
+- **另行清空个人资料**：确认所有悦投副本均已退出且不再需要配对、索引和偏好后，再删除 `%LOCALAPPDATA%\AirView`。这会影响同一用户的所有副本。收到的影片和手动保存的截图分别在「视频 → AirView」和「图片 → AirView」，请按需保留或移走。不要把接收器身份文件发给其他人。
 
 遇到问题时请参看[使用排障](troubleshooting.md)。反馈前请隐藏配对码、设备名称、地址、账号和文件路径。
 

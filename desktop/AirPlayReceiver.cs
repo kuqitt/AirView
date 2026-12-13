@@ -16,14 +16,18 @@ using System.Windows.Forms;
 // UI state, timeouts, stop/restart and process exit are serialized on the UI thread.
 internal sealed class AirPlayReceiver : IDisposable
 {
-    sealed class Request
+    internal sealed class Request
     {
         public string action { get; set; }
         public string name { get; set; }
         public string policy { get; set; }
         public bool software { get; set; }
         public bool preventSleep { get; set; }
-        public bool autoFull { get; set; }
+        public string viewPolicy { get; set; }
+        public string mirrorRatio { get; set; }
+        public bool? mirrorMinimize { get; set; }
+        public bool? holdEpisodes { get; set; }
+        public int? opacity { get; set; }
         public string display { get; set; }
     }
 
@@ -42,22 +46,12 @@ internal sealed class AirPlayReceiver : IDisposable
     int firewallCheck;
     string state = "idle", name = "", message = "", address = "", pin = "", device = "";
     string firewall = "unknown", firewallMessage = "", failure = "";
-    int width, height, layoutGeneration, windowStyle;
-    bool privacy, autoFull, maximizedMirror, placed;
-    string display;
-    IntPtr mirror;
-    NativeRect beforeFull;
-    [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left, Top, Right, Bottom; }
+    int width, height;
+    Request current = new Request();
+    MirrorFrames frames;
+    MirrorWindow mirror;
 
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
-    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int command);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int pid);
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
-    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
-    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int style);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,int flags);
 
     public AirPlayReceiver(Form owner, Action<string> publish)
     {
@@ -112,9 +106,16 @@ internal sealed class AirPlayReceiver : IDisposable
                 else if (firstPairing && state == "ready" && !WriteCommand(process, "pin"))
                     SetState("ready", "无法获取验证码，请重新开启接收。");
                 break;
-            case "show": privacy=false; Publish(); Arrange(true); break;
-            case "hide": if (video) {privacy=true; Publish(); Arrange(false);} break;
-            case "layout": display=request.display;autoFull=request.autoFull;placed=false;Arrange(false);break;
+            case "show": if (mirror != null) mirror.RevealVideo(); break;
+            case "hide": if (mirror != null) mirror.Conceal(); break;
+            case "layout":
+                current.display = request.display; current.viewPolicy = request.viewPolicy;
+                current.mirrorRatio = request.mirrorRatio; current.mirrorMinimize = request.mirrorMinimize;
+                current.holdEpisodes = request.holdEpisodes; current.opacity = request.opacity;
+                preventSleep = current.preventSleep = request.preventSleep;
+                if (mirror != null) mirror.Configure(current);
+                UpdateSleep();
+                break;
             case "firewall": if (address.Length > 0 && firewall != "checking") CheckFirewall(true); break;
         }
     }
@@ -136,7 +137,10 @@ internal sealed class AirPlayReceiver : IDisposable
         if (disposed) return;
         UpdateSleep();
         publish(json.Serialize(new { type = "airplay", value = new {
-            state, name, message, address, pin, device, video, audio, firewall, firewallMessage, width, height, privacy
+            state, name, message, address, pin, device, video, audio, firewall, firewallMessage, width, height,
+            privacy = mirror != null && mirror.Private, fullscreen = mirror != null && mirror.Fullscreen,
+            mini = mirror != null && mirror.Mini, mirrorMode = mirror == null ? "" : mirror.Mode,
+            viewWidth = mirror == null ? 0 : mirror.ViewSize.Width, viewHeight = mirror == null ? 0 : mirror.ViewSize.Height
         } }));
     }
 
@@ -144,7 +148,7 @@ internal sealed class AirPlayReceiver : IDisposable
     {
         try {
             if (prompt == null || prompt.IsDisposed)
-                prompt = new PairingPrompt(owner, name, DesktopOptions.Monitor(owner, display));
+                prompt = new PairingPrompt(owner, name, DesktopOptions.Monitor(owner, current.display));
             prompt.Display(pin);
         } catch (System.ComponentModel.Win32Exception) {
             // Keep the inline code available if Windows cannot create a popup.
@@ -168,7 +172,8 @@ internal sealed class AirPlayReceiver : IDisposable
         if (state != "connecting") ClearPin();
         if (state != "streaming" && state != "connecting") {
             device = ""; video = audio = false;
-            ++layoutGeneration; width=height=0; privacy=placed=maximizedMirror=false;mirror=IntPtr.Zero;
+            width = height = 0;
+            CloseMirror();
         }
         Publish();
     }
@@ -197,6 +202,7 @@ internal sealed class AirPlayReceiver : IDisposable
         var env = start.EnvironmentVariables;
         env["AIRVIEW_IPV4"] = address;
         env["AIRVIEW_NAME"] = name;
+        env["AIRVIEW_FRAMES"] = frames.Name;
         env["AIRVIEW_PAIRED_ONLY"] = request.policy == "paired" ? "1" : "0";
         env["PATH"] = root + ";" + Environment.SystemDirectory + ";" + Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         env["GST_PLUGIN_SYSTEM_PATH_1_0"] = Path.Combine(root, "plugins");
@@ -218,7 +224,7 @@ internal sealed class AirPlayReceiver : IDisposable
         pairingError = "";
         firstPairing = request.policy != "paired" && request.policy != "always";
         preventSleep = request.preventSleep;
-        display=request.display;autoFull=request.autoFull;
+        current = request;
         if (address.Length == 0) { SetState("error", "未找到家庭网络，请检查网线或 Wi-Fi 后重试。"); return; }
         if (!Regex.IsMatch(name, @"^[\p{L}\p{N} _-]+$") || Encoding.UTF8.GetByteCount(name) > 50) {
             SetState("error", "请修改设备名称，建议使用简短的中文或英文名称。"); return;
@@ -240,6 +246,7 @@ internal sealed class AirPlayReceiver : IDisposable
                 net.GetActiveUdpListeners().Any(ep => ep.Port >= 7100 && ep.Port <= 7102)) {
                 SetState("error", "接收端口已被占用，请先关闭其他 AirView 窗口或占用 7100–7102 的程序。"); return;
             }
+            frames = new MirrorFrames();
             var child = new Process { StartInfo = LaunchInfo(request), EnableRaisingEvents = true };
             process = child;
             SetState("starting", "正在启动音视频接收与局域网发现…");
@@ -295,21 +302,30 @@ internal sealed class AirPlayReceiver : IDisposable
                 catch (FormatException) { return; }
                 ClearPin(); pairingError = "";
                 if (state != "streaming") SetState("connecting", "正在协商音视频格式…");
+                else { if (mirror != null) mirror.SetDevice(device); Publish(); }
                 break;
             case "AUDIO": case "VIDEO":
-                if (fields[1] == "VIDEO") video = true; else audio = true;
-                SetState("streaming", video ? "在镜像窗口按 Alt + Enter 可切换全屏。" : "");
-                if (fields[1] == "VIDEO") Arrange(false);
+                if (fields[1] == "VIDEO") {
+                    if (video) break;
+                    video = true;
+                    if (frames != null) OpenMirror();
+                    SetState("streaming", "正在等待第一帧画面…");
+                } else if (!audio) {
+                    audio = true;
+                    SetState("streaming", video ? message : "");
+                }
                 break;
             case "SIZE":
-                if (fields.Length<3) break;
+                if (fields.Length<3 || (mirror != null && !mirror.ViewSize.IsEmpty)) break;
                 string[] size=fields[2].Split(' ');
                 int w,h;
                 if(size.Length!=2 || !Int32.TryParse(size[0],out w) || !Int32.TryParse(size[1],out h) || w<1 || h<1 || w>16384 || h>16384) break;
                 if(width==w && height==h) break;
                 width=w;height=h;
-                if (video) { Publish(); Arrange(false); }
+                if (video) Publish();
                 break;
+            case "FRAME_ERROR":
+                Stop(null, "镜像画面初始化失败，请重新开启接收，或关闭 GPU 硬件解码后重试。"); break;
             case "DENIED":
                 pairingError = "新设备未获允许。如需配对，请修改连接验证设置后重新开启。";
                 SetState("ready", pairingError); break;
@@ -323,48 +339,34 @@ internal sealed class AirPlayReceiver : IDisposable
         }
     }
 
-    async void Arrange(bool activate)
+    void OpenMirror()
     {
-        var child = process;
-        if (child == null || !video) return;
-        int generation=++layoutGeneration;
-        try {
-            for (int i=0; i<24 && !disposed && child==process && video && generation==layoutGeneration; ++i) {
-                int pid;
-                if (mirror==IntPtr.Zero || GetWindowThreadProcessId(mirror,out pid)==0 || pid!=child.Id) {
-                    child.Refresh();mirror=child.MainWindowHandle;placed=maximizedMirror=false;
-                }
-                NativeRect rect;
-                if (mirror!=IntPtr.Zero && GetWindowThreadProcessId(mirror,out pid)!=0 && pid==child.Id && GetWindowRect(mirror,out rect)) {
-                    if (privacy) {ShowWindowAsync(mirror,0);return;}
-                    var monitor=DesktopOptions.Monitor(owner,display);
-                    var area=monitor.WorkingArea;
-                    if (!placed || (maximizedMirror && (!autoFull || width<=height))) {
-                        if (maximizedMirror) {
-                            SetWindowLong(mirror,-16,windowStyle);rect=beforeFull;maximizedMirror=false;
-                        }
-                        int w=Math.Min(area.Width,Math.Max(240,rect.Right-rect.Left));
-                        int h=Math.Min(area.Height,Math.Max(200,rect.Bottom-rect.Top));
-                        SetWindowPos(mirror,IntPtr.Zero,area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h,0x34);
-                        placed=true;
-                    }
-                    if(autoFull && width>height && !maximizedMirror && GetWindowRect(mirror,out beforeFull)) {
-                        windowStyle=GetWindowLong(mirror,-16);
-                        SetWindowLong(mirror,-16,windowStyle & ~0xcf0000);
-                        var bounds=monitor.Bounds;
-                        SetWindowPos(mirror,IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x34);
-                        maximizedMirror=true;
-                    }
-                    if(activate) { ShowWindowAsync(mirror,IsIconic(mirror)?9:5);SetForegroundWindow(mirror); }
-                    return;
-                }
-                await Task.Delay(150);
-            }
-            if (!disposed && generation==layoutGeneration && process==child && video) {
-                privacy=false;
-                SetState("streaming", "已收到图像数据，尚未找到镜像窗口。请停止接收，关闭 GPU 硬件解码后再试。");
-            }
-        } catch (InvalidOperationException) { } // Receiver exited while the window was being created.
+        mirror = new MirrorWindow(owner, frames, device, current, () => {
+            if (mirror == null || disposed) return;
+            if (frames.Image != null) {
+                width = frames.Image.Width; height = frames.Image.Height;
+                message = "";
+            } else if (mirror.Waiting) message = "尚未收到可显示的画面，请关闭 GPU 硬件解码后重新开启接收。";
+            Publish();
+        }, () => Stop(current, ""), value => process != null && WriteCommand(process, "volume " + value), label => {
+            current.display = label;
+            publish(json.Serialize(new {type = "mirrorDisplay", value = label}));
+        });
+    }
+
+    void CloseMirror()
+    {
+        if (mirror == null) return;
+        var window = mirror; mirror = null;
+        window.Dispose();
+        if (frames != null) frames.Reset();
+        if (process != null && state == "ready") WriteCommand(process, "volume 100");
+    }
+
+    void ReleaseFrames()
+    {
+        CloseMirror();
+        if (frames != null) { frames.Dispose(); frames = null; }
     }
 
     async void CheckFirewall(bool configure)
@@ -404,6 +406,7 @@ internal sealed class AirPlayReceiver : IDisposable
             ? "缺少必要的运行库。请将压缩包完整解压后再运行。"
             : "接收进程意外退出，请检查网络和音频输出后重试。";
         process = null; child.Dispose();
+        ReleaseFrames();
         if (next != null) Start(next);
         else SetState(failure == "" ? "idle" : "error", failure);
     }
@@ -441,6 +444,7 @@ internal sealed class AirPlayReceiver : IDisposable
 
     void Release()
     {
+        ReleaseFrames();
         var child = process;
         if (child == null) return;
         process = null;

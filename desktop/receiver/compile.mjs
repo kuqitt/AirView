@@ -19,7 +19,7 @@ const {productName,version}=JSON.parse(await readFile(standalone?path.join(here,
 const branding=JSON.stringify({productName,version})
 const executable=productName+'.exe'
 const binary=path.join(cache,'AirViewReceiver.exe')
-const patches=['events.patch','network.patch','geometry.patch','pairing.patch']
+const patches=['events.patch','network.patch','geometry.patch','pairing.patch','frames.patch']
 // Apply UxPlay-relative paths even when the build runs inside an AirView checkout.
 // Otherwise git apply can report success while silently skipping every file.
 const options={cwd:source,windowsHide:true,env:{...process.env,GIT_CEILING_DIRECTORIES:cache,PATH:path.join(prefix,'bin')+';'+process.env.PATH}}
@@ -32,7 +32,8 @@ export async function compile(){
   await command('tar.exe',['-xf','../uxplay.zip','--strip-components=1'])
   for(const patch of patches)await command('git.exe',['-c','core.autocrlf=false','apply','--whitespace=nowarn',path.join(here,patch)])
   const main=await readFile(path.join(source,'uxplay.cpp'),'utf8')
-  if (!main.includes('airview_geometry(') || !main.includes('airview_pair_pin(')) throw Error('UxPlay patches were not applied')
+  if (!main.includes('airview_geometry(') || !main.includes('airview_pair_pin(') ||
+      !main.includes('video_renderer_open_frames(')) throw Error('UxPlay patches were not applied')
   const sources=['uxplay.cpp']
   for(const dir of ['lib','lib/mdnsd','lib/playfair','lib/fairplay_v2','lib/llhttp','renderers']){
     for(const file of await readdir(path.join(source,dir)))if(file.endsWith('.c')) sources.push(dir+'/'+file)
@@ -87,8 +88,9 @@ export async function build(dest){
   await copyFile(path.join(source,'LICENSE'),path.join(dest,'UxPlay-LICENSE.txt'))
   await copyFile(path.join(source,'lib/llhttp/LICENSE-MIT'),path.join(dest,'llhttp-LICENSE.txt'))
   await writeFile(path.join(src,'README.txt'),`UxPlay 1.74 - https://github.com/FDH2/UxPlay/tree/${revision}
-Modified by kuqitt, 2026-12-13. Receiver and build integration: GPL-3.0-or-later, preserving upstream file licenses.
-AirView modifications: Windows lifecycle, display and playback events, LAN selection and local pairing.
+Modified by kuqitt, 2026-12-14. Receiver and build integration: GPL-3.0-or-later, preserving upstream file licenses.
+AirView modifications: Windows lifecycle, display and playback events, LAN selection, local pairing,
+shared-memory BGRA frame output for the player and independent local audio gain.
 Rebuild with Node.js 24+, Git, curl and bsdtar with Zstandard on Windows x64: node compile.mjs --force
 Upstream sources are included in uxplay.zip. Place the archive in ../.cache/receiver/ to reuse it.
 MSYS2 sources: see the sourceUrl entries in ../licenses/packages.json and the receiver-sources archive at

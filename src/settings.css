@@ -129,6 +129,15 @@
 .config-range output { min-width: 64px; text-align: right; }
 .config-key { width: auto; min-width: 110px; min-height: 32px; padding: 5px 14px; }
 .config-key:hover, .config-key[aria-pressed=true] { color: var(--accent); background: var(--tint); }
+.config-combos { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; max-width: 100%; }
+.config-combos kbd {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: 500 13px/20px 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  padding: 4px 11px;
+  white-space: nowrap;
+}
 .config-footer { justify-content: flex-end; }
 .config-brand { display: flex; align-items: center; gap: 18px; padding: 14px 0; }
 .config-brand img { object-fit: contain; }

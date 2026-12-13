@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useApp, Icon, Toggle, Button, Range } from './ui'
-import { airPlayNameIssue, useAirPlayStatus } from './AirPlayStatus'
+import { airPlayNameIssue, MirrorChoice, useAirPlayStatus } from './AirPlayStatus'
 import { appInfo } from './media'
 import { send } from './native'
 import { canProcessAudio, useSoundOutputs } from './DeckPlayer'
@@ -42,8 +42,23 @@ function OutputDevice() {
   </Field>
 }
 
+function MirrorHotkeys() {
+  const keys = [
+    ['切换全屏', 'F', 'Alt + Enter', '双击画面'], ['退出全屏', 'Esc'],
+    ['切换悬浮小窗', 'P'], ['窗口置顶或取消置顶', 'T'], ['顺时针旋转画面', 'R'],
+    ['放大或缩小画面', 'Ctrl + 滚轮'], ['恢复自动适配', 'Ctrl + 0'],
+    ['调整投屏音量', '滚轮'], ['静音或取消静音', 'M'],
+    ['保存截图到「图片\\AirView」', 'Ctrl + S'], ['遮屏，在无线投屏页恢复画面', 'Ctrl + H'],
+  ]
+  return <Group title="AirPlay 镜像窗口" icon="airplay">
+    {keys.map(([title, ...combos]) => <Field key={title} title={title}>
+      <span className="config-combos">{combos.map(combo => <kbd key={combo}>{combo}</kbd>)}</span>
+    </Field>)}
+  </Group>
+}
+
 function Hotkeys() {
-  const { prefs, setPref, notify } = useApp()
+  const { prefs, setPref, notify, deck } = useApp()
   const [recording, record] = useState('')
   const current = ([key, , fallback]: string[]) => String(prefs[`hotkey.${key}`] ?? fallback)
   function capture(event: KeyboardEvent<HTMLButtonElement>, key: string) {
@@ -60,7 +75,7 @@ function Hotkeys() {
     setPref(`hotkey.${key}`, combo)
     record('')
   }
-  return <Group title="播放与窗口" icon="keyboard">
+  return <Group title={deck ? '本地播放器快捷键' : '播放与窗口'} icon="keyboard">
     {shortcuts.map(item => {
       const [key, title] = item
       return <Field key={key} title={title}>
@@ -162,7 +177,8 @@ export default function Settings() {
                 <button key={value} aria-pressed={prefs.theme === value} onClick={() => setPref('theme', value)}>{label}</button>)}
             </div>
           </Field>
-          {select('display', '播放显示器', [...(deck?.system.displays ?? ['主显示器', '显示器 2']), '当前窗口所在屏幕'])}
+          {select('display', '播放显示器', [...(deck?.system.displays ?? ['主显示器', '显示器 2']), '当前窗口所在屏幕'],
+            preview ? undefined : '把镜像窗口拖到另一块屏幕，悦投会记住你的选择')}
           {toggle('rememberWindow', '记住窗口位置和大小', true)}
         </Group>
         <Group title="设备与启动" icon="settings">
@@ -187,7 +203,7 @@ export default function Settings() {
           </Field>
           {toggle('autoStart', '开机时启动 AirView', false)}
           {toggle('tray', '关闭窗口时最小化到系统托盘', preview, preview ? '在后台等待手机连接' : '在托盘图标上右键可完全退出悦投')}
-          {toggle('wakeOnPlay', '播放期间阻止电脑休眠', true, preview ? undefined : 'AirPlay 下次开启接收时应用此设置')}
+          {toggle('wakeOnPlay', '播放期间阻止电脑休眠', true)}
         </Group>
       </>}
       {category === '投屏与隐私' && <>
@@ -212,6 +228,21 @@ export default function Settings() {
         </Group>
       </>}
       {category === '画面' && <>
+        {!preview && <Group title="AirPlay 屏幕镜像" icon="airplay">
+          <Field title="观影模式" hint={prefs.viewPolicy === 'window' ? '窗口跟随横竖屏调整大小，双击画面可手动全屏'
+            : prefs.viewPolicy === 'landscape' ? '手机切到横屏就全屏，回到竖屏时还原窗口'
+            : '识别到横向视频后自动全屏，回到竖屏时还原窗口'}>
+            <MirrorChoice setting="viewPolicy" />
+          </Field>
+          <Field title="镜像画幅" hint={prefs.mirrorRatio === 'original' ? '保留手机传来的完整画面和黑边'
+            : prefs.mirrorRatio === 'fill' ? '按比例放大到铺满窗口，画面边缘可能被裁掉'
+            : '自动识别视频黑边，尽量保留字幕'}>
+            <MirrorChoice setting="mirrorRatio" />
+          </Field>
+          {toggle('mirrorMinimize', '全屏观影时最小化主窗口', true, '退出全屏后还原主窗口')}
+          {toggle('holdEpisodes', '换集时保持全屏', true, '短暂黑屏或加载时保持当前画幅')}
+          {toggle('hardware', 'GPU 硬件解码', true, nextStart)}
+        </Group>}
         <Group title="播放与画幅" icon="movie">
           {preview && select('quality', '播放偏好', ['自动平衡', '画质优先', '流畅优先', '低延迟'])}
           {select('ratio', '画面比例', ['自适应', '原始比例', '填满屏幕', '智能裁边', '自定义'],
@@ -221,7 +252,7 @@ export default function Settings() {
             {toggle('autoFull', '手机横屏时自动全屏', true)}
           </> : <>
             {prefs.ratio === '自定义' && range('zoom', '画面缩放', 50, 200, 1, '%', undefined, 100)}
-            {range('opacity', '悬浮小窗不透明度', 30, 100, 1, '%', undefined, 100)}
+            {range('opacity', '悬浮小窗不透明度', 30, 100, 1, '%', '同时应用于投屏和本地播放器的小窗', 100)}
           </>}
         </Group>
         <Group title={preview ? '解码与增强' : '播放器画面'} icon="tune">
@@ -240,9 +271,6 @@ export default function Settings() {
             }}>恢复默认画面</Button></div>
           </>}
         </Group>
-        {!preview && <Group title="AirPlay 屏幕镜像" icon="airplay">{toggle('hardware', 'GPU 硬件解码', true, nextStart)}
-          {toggle('autoFull','手机横屏时自动全屏',false,'根据手机报告的画幅切换，竖屏时还原窗口')}
-        </Group>}
       </>}
       {category === '声音与字幕' && <>
         <Group title="声音输出" icon="volume_up">
@@ -281,7 +309,7 @@ export default function Settings() {
           {toggle('fadeOut', '最后 5 分钟逐渐降低音量', true)}
         </Group>
       </>}
-      {category === '快捷键' && <Hotkeys />}
+      {category === '快捷键' && <>{!preview && <MirrorHotkeys />}<Hotkeys /></>}
       {category === '关于' && <About />}
     </div>
   </div>

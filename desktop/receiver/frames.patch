@@ -1,0 +1,329 @@
+diff --git a/renderers/audio_renderer.c b/renderers/audio_renderer.c
+index e3b4620..2b19448 100644
+--- a/renderers/audio_renderer.c
++++ b/renderers/audio_renderer.c
+@@ -42,6 +42,7 @@ static gboolean vsync = FALSE;
+ static gboolean sync = FALSE;
+ static gboolean audio_rtp = FALSE;
+ static gdouble volume_level = 1.0;
++static gdouble local_volume = -1.0;  /* disabled for standalone UxPlay */
+ 
+ typedef struct audio_renderer_s {
+     GstElement *appsrc; 
+@@ -53,6 +54,24 @@ typedef struct audio_renderer_s {
+ static audio_renderer_t *renderer_type[NFORMATS];
+ static audio_renderer_t *renderer = NULL;
+ 
++/* Keep AirPlay gain and the player's own gain independent. The command reader
++ * and renderer lifecycle run on the same GLib main thread. */
++static void apply_local_volume(audio_renderer_t *target) {
++    GstElement *gain = gst_bin_get_by_name(GST_BIN(target->pipeline), "airview_volume");
++    if (gain) {
++        g_object_set(gain, "volume", local_volume, NULL);
++        gst_object_unref(gain);
++    }
++}
++
++void audio_renderer_set_local_volume(unsigned percent) {
++    if (percent > 100) return;
++    local_volume = percent / 100.0;
++    for (int i = 0; i < NFORMATS; ++i) {
++        if (renderer_type[i]) apply_local_volume(renderer_type[i]);
++    }
++}
++
+ /* GStreamer Caps strings for Airplay-defined audio compression types (ct) */
+ 
+ /* ct = 1; linear PCM (uncompressed): 44100/16/2, S16LE */
+@@ -166,6 +185,7 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
+ 
+         if (!audio_rtp) {
+             /* Normal path: local audio output */
++            if (local_volume >= 0) g_string_append(launch, "volume name=airview_volume ! ");
+             g_string_append (launch, "level ! ");
+             g_string_append (launch, audiosink);
+             switch(i) {
+@@ -202,6 +222,7 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
+         }
+ 
+         g_assert (renderer_type[i]->pipeline);
++        if (!audio_rtp && local_volume >= 0) apply_local_volume(renderer_type[i]);
+         gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);
+         renderer_type[i]->bus = gst_element_get_bus(renderer_type[i]->pipeline);
+         renderer_type[i]->appsrc = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "audio_source");
+@@ -402,6 +423,7 @@ void audio_renderer_destroy() {
+         gst_object_unref (renderer_type[i]->pipeline);
+         renderer_type[i]->pipeline = NULL;
+         free(renderer_type[i]);
++        renderer_type[i] = NULL;
+     }
+ }
+ 
+diff --git a/renderers/audio_renderer.h b/renderers/audio_renderer.h
+index df31661..e11ae63 100644
+--- a/renderers/audio_renderer.h
++++ b/renderers/audio_renderer.h
+@@ -38,6 +38,7 @@ void audio_renderer_start(unsigned char* compression_type);
+ void audio_renderer_stop();
+ void audio_renderer_render_buffer(unsigned char* data, int *data_len, unsigned short *seqnum, uint64_t *ntp_time);
+ void audio_renderer_set_volume(double volume);
++void audio_renderer_set_local_volume(unsigned percent);
+ void audio_renderer_flush();
+ void audio_renderer_destroy();
+ unsigned int audio_renderer_listen(void *loop, int id);
+diff --git a/renderers/video_renderer.c b/renderers/video_renderer.c
+index b6c1f1c..39a13d5 100644
+--- a/renderers/video_renderer.c
++++ b/renderers/video_renderer.c
+@@ -25,6 +25,124 @@
+ #include "video_renderer.h"
+ #include <gst/video/videooverlay.h>
+ 
++#ifdef _WIN32
++#include <math.h>
++#include <windows.h>
++#include <gst/app/gstappsink.h>
++#include <gst/video/video.h>
++
++/* The host owns a single latest-frame slot, shared across pipeline rebuilds.
++ * Header: sequence, width, height, stride (little-endian 32-bit), then padding.
++ * Readers accept a copy only between two identical, even sequence numbers. */
++#define FRAME_HEADER 64
++#define FRAME_PIXELS (1920 * 1080)
++static LONG *frame_view;
++static GMutex frame_lock;
++static bool frame_active;
++extern void airview_frame_error(void);
++
++bool video_renderer_open_frames(const wchar_t *name) {
++    HANDLE mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name);
++    if (!mapping) return false;
++    frame_view = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, FRAME_HEADER + FRAME_PIXELS * 4);
++    CloseHandle(mapping);
++    return frame_view != NULL;
++}
++
++void video_renderer_enable_frames(bool enabled) {
++    g_mutex_lock(&frame_lock);
++    if (frame_view && frame_active && !enabled) {
++        InterlockedIncrement(frame_view);
++        frame_view[1] = frame_view[2] = frame_view[3] = 0;
++        InterlockedIncrement(frame_view);
++    }
++    frame_active = enabled;
++    g_mutex_unlock(&frame_lock);
++}
++
++void video_renderer_close_frames(void) {
++    /* Called after the last pipeline has stopped, not on reconnect. */
++    video_renderer_enable_frames(false);
++    if (frame_view) UnmapViewOfFile(frame_view);
++    frame_view = NULL;
++}
++
++static GstFlowReturn publish_frame(GstAppSink *sink, gpointer user_data) {
++    GstSample *sample = gst_app_sink_pull_sample(sink);
++    if (!sample) return GST_FLOW_EOS;
++    GstVideoInfo info;
++    GstVideoFrame frame;
++    GstFlowReturn result = GST_FLOW_ERROR;
++    if (!gst_video_info_from_caps(&info, gst_sample_get_caps(sample)) ||
++        GST_VIDEO_INFO_FORMAT(&info) != GST_VIDEO_FORMAT_BGRA ||
++        info.width <= 0 || info.height <= 0 || info.width > 1920 || info.height > 1920 ||
++        !gst_video_frame_map(&frame, &info, gst_sample_get_buffer(sample), GST_MAP_READ)) {
++        goto done;
++    }
++
++    const guint8 *src = GST_VIDEO_FRAME_PLANE_DATA(&frame, 0);
++    const gint stride = GST_VIDEO_FRAME_PLANE_STRIDE(&frame, 0);
++    const gint row = info.width * 4;
++    if ((stride >= row || stride <= -row) && src) {
++        int width = info.width, height = info.height;
++        GstVideoScaler *x = NULL, *y = NULL;
++        /* A square or tablet video may exceed the slot despite both edges
++         * fitting. Scale only those exceptional frames, directly into it. */
++        if (width * height > FRAME_PIXELS) {
++            double ratio = sqrt((double)FRAME_PIXELS / (width * height));
++            width = (int)(width * ratio);
++            height = (int)(height * ratio);
++            x = gst_video_scaler_new(GST_VIDEO_RESAMPLER_METHOD_LINEAR, 0, 0, info.width, width, NULL);
++            y = gst_video_scaler_new(GST_VIDEO_RESAMPLER_METHOD_LINEAR, 0, 0, info.height, height, NULL);
++            if (!x || !y) {
++                if (x) gst_video_scaler_free(x);
++                if (y) gst_video_scaler_free(y);
++                gst_video_frame_unmap(&frame);
++                goto done;
++            }
++        }
++        g_mutex_lock(&frame_lock);
++        if (frame_active) {
++            guint8 *dest = (guint8 *)frame_view + FRAME_HEADER;
++            InterlockedIncrement(frame_view);
++            frame_view[1] = width;
++            frame_view[2] = height;
++            frame_view[3] = width * 4;
++            if (x) {
++                gst_video_scaler_2d(x, y, GST_VIDEO_FORMAT_BGRA, (gpointer)src, stride,
++                                    dest, width * 4, 0, 0, width, height);
++            } else if (stride == row) {
++                memcpy(dest, src, row * info.height);
++            } else {
++                for (int i = 0; i < info.height; ++i)
++                    memcpy(dest + i * row, src + (gssize)i * stride, row);
++            }
++            InterlockedIncrement(frame_view);
++        }
++        g_mutex_unlock(&frame_lock);
++        if (x) gst_video_scaler_free(x);
++        if (y) gst_video_scaler_free(y);
++        result = GST_FLOW_OK;
++    }
++    gst_video_frame_unmap(&frame);
++done:
++    gst_sample_unref(sample);
++    return result;
++}
++
++static void attach_frame_sink(GstElement *sink) {
++    g_assert(GST_IS_APP_SINK(sink));
++    /* Allow native portrait AND landscape frames. videoscale handles larger
++     * sources before the appsink, without resizing the host mapping. */
++    GstCaps *caps = gst_caps_from_string(
++        "video/x-raw,format=BGRA,pixel-aspect-ratio=1/1,width=[1,1920],height=[1,1920]");
++    gst_app_sink_set_caps(GST_APP_SINK(sink), caps);
++    gst_caps_unref(caps);
++    GstAppSinkCallbacks callbacks = { .new_sample = publish_frame };
++    gst_app_sink_set_callbacks(GST_APP_SINK(sink), &callbacks, NULL, NULL);
++}
++#endif
++
+ static uintptr_t external_window_handle = 0;
+ 
+ static GstBusSyncReply
+@@ -348,6 +466,9 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
+                     logger_log(logger, LOGGER_ERR, "video_renderer_init: failed to create playbin_videosink");
+                 } else {
+                     logger_log(logger, LOGGER_DEBUG, "video_renderer_init: create playbin_videosink at %p", playbin_videosink);
++#ifdef _WIN32
++                    if (frame_view) attach_frame_sink(playbin_videosink);
++#endif
+                     g_object_set(G_OBJECT (renderer_type[i]->pipeline), "video-sink", playbin_videosink, NULL);
+                 }
+             }
+@@ -437,6 +558,15 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
+                 g_clear_error (&error);
+             }
+             g_assert (renderer_type[i]->pipeline);
++#ifdef _WIN32
++            if (frame_view && !rtp) {
++                gchar *name = g_strdup_printf("appsink_%s", renderer_type[i]->codec);
++                GstElement *sink = gst_bin_get_by_name(GST_BIN(renderer_type[i]->pipeline), name);
++                g_free(name);
++                attach_frame_sink(sink);
++                gst_object_unref(sink);
++            }
++#endif
+             GstClock *clock = gst_system_clock_obtain();
+             g_object_set(clock, "clock-type", GST_CLOCK_TYPE_REALTIME, NULL);
+             gst_pipeline_use_clock(GST_PIPELINE_CAST(renderer_type[i]->pipeline), clock);
+@@ -934,6 +1064,9 @@ static gboolean gstreamer_video_pipeline_bus_callback(GstBus *bus, GstMessage *m
+         gboolean flushing = FALSE;
+         gboolean closed_window = FALSE;
+         gst_message_parse_error (message, &err, &debug);
++#ifdef _WIN32
++        if (frame_view) airview_frame_error();
++#endif
+         logger_log(logger, LOGGER_INFO, "GStreamer error (video): %s %s", GST_MESSAGE_SRC_NAME(message),err->message);
+         if (strstr(err->message, "Output window was closed")) {
+             closed_window = TRUE;
+diff --git a/renderers/video_renderer.h b/renderers/video_renderer.h
+index 4a6e012..9347f1f 100644
+--- a/renderers/video_renderer.h
++++ b/renderers/video_renderer.h
+@@ -56,6 +56,12 @@ typedef struct video_geometry_s {
+ 
+ typedef struct video_renderer_s video_renderer_t;
+ 
++#ifdef _WIN32
++bool video_renderer_open_frames(const wchar_t *name);
++void video_renderer_enable_frames(bool enabled);
++void video_renderer_close_frames(void);
++#endif
++
+ void video_renderer_init (logger_t *logger, const char *server_name, videoflip_t videoflip[2], const char *parser, const char *rtp_pipeline,
+                           const char *decoder, const char *converter, const char *videosink, const char *videosink_options,
+                           bool initial_fullscreen, bool video_sync, bool h265_support, bool coverart_support,
+diff --git a/uxplay.cpp b/uxplay.cpp
+index 659b872..3d5d9cd 100644
+--- a/uxplay.cpp
++++ b/uxplay.cpp
+@@ -252,6 +252,9 @@ static void airview_emit_locked(const char *event, unsigned state, const char *v
+         airview_state = 0;
+     }
+     if (send) {
++        // Stop outstanding decoder callbacks before the host receives IDLE.
++        if (state == AV_VIDEO) video_renderer_enable_frames(true);
++        else if (state == AV_PIN || !strcmp(event, "IDLE")) video_renderer_enable_frames(false);
+         fprintf(airview, "AIRVIEW %s%s%s\n", event, value ? " " : "", value ? value : "");
+         fflush(airview);
+     }
+@@ -264,6 +267,10 @@ static void airview_emit(const char *event, unsigned state = 0, const char *valu
+     g_mutex_unlock(&airview_lock);
+ }
+ 
++extern "C" void airview_frame_error(void) {
++    airview_emit("FRAME_ERROR");
++}
++
+ static void airview_pin_failed_locked(void) {
+     airview_pin_number = 0;
+     airview_pin_until = 0;
+@@ -364,8 +371,13 @@ static bool airview_quit_requested(void) {
+         if (buf[i] == '\n') {
+             if (line == "quit") return true;
+             if (line == "pin" && pin_pw == 1 && !airview_paired_only) airview_get_pin(NULL, true);
++            if (line.size() >= 8 && line.size() <= 10 && line.compare(0, 7, "volume ") == 0 &&
++                line.find_first_not_of("0123456789", 7) == std::string::npos) {
++                unsigned percent = atoi(line.c_str() + 7);
++                if (percent <= 100) audio_renderer_set_local_volume(percent);
++            }
+             line.clear();
+-        } else if (buf[i] != '\r' && line.size() <= 4) {
++        } else if (buf[i] != '\r' && line.size() <= 10) {
+             line.push_back(buf[i]);
+         }
+     }
+@@ -3834,6 +3846,23 @@ int main (int argc, char *argv[]) {
+         display[3] = 1; /* set fps to 1 frame per sec when no video will be shown */
+     }
+ 
++#ifdef _WIN32
++    if (airview) {
++        wchar_t name[MAX_PATH];
++        DWORD chars = GetEnvironmentVariableW(L"AIRVIEW_FRAMES", name, G_N_ELEMENTS(name));
++        if (chars && use_video) {
++            if (chars >= G_N_ELEMENTS(name) || !video_renderer_open_frames(name)) {
++                airview_frame_error();
++                fprintf(stderr, "AirView frame mapping unavailable\n");
++                exit(1);
++            }
++            videosink = "appsink";
++            videosink_options = " max-buffers=1 drop=true enable-last-sample=false wait-on-eos=false";
++        }
++        audio_renderer_set_local_volume(100);
++    }
++#endif
++
+     if (fullscreen && use_video) {
+         if (videosink == "waylandsink" || videosink == "vaapisink") {
+             videosink_options.append(" fullscreen=true");
+@@ -4091,6 +4120,9 @@ static void cleanup() {
+     }
+     if (use_video)  {
+         video_renderer_destroy();
++#ifdef _WIN32
++        video_renderer_close_frames();
++#endif
+     }
+     logger_destroy(render_logger);
+     render_logger = NULL;

@@ -18,9 +18,24 @@ export {bridge}
 const defaults:Record<string,Value>={theme:'dark',name:'AirView 客厅',airplay:true,dlna:true,androidCast:true,discovery:true,
   audio:'系统默认',display:'主显示器',private:false,sharpness:20,ratio:'自适应',subtitle:true,subtitleSize:22,volume:60,
   speed:1,timer:'关闭',sleepAction:'停止播放',fadeOut:true,resume:true,autoNext:true,sinkId:'',skipIntro:0,skipOutro:0}
-function useSaved<T,>(key:string,fallback:T){
+function restoreOptions(options:Record<string,Value>){
+  if(!bridge)return options
+  const {autoFull,...prefs}=options
+  if(prefs.viewPolicy!=='smart'&&prefs.viewPolicy!=='landscape'&&prefs.viewPolicy!=='window')
+    prefs.viewPolicy=autoFull===true?'landscape':autoFull===false?'window':'smart'
+  if(prefs.mirrorRatio!=='original'&&prefs.mirrorRatio!=='fill')prefs.mirrorRatio='smart'
+  prefs.mirrorMinimize=prefs.mirrorMinimize!==false
+  prefs.holdEpisodes=prefs.holdEpisodes!==false
+  prefs.opacity=typeof prefs.opacity==='number'?Math.max(30,Math.min(100,Math.round(prefs.opacity))):100
+  return prefs
+}
+function useSaved<T,>(key:string,fallback:T,restore?:(value:T)=>T){
   const name='airview.preview.'+key
-  const [value,set]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(name)??'null')??fallback}catch{return fallback}})
+  const [value,set]=useState<T>(()=>{
+    let saved=fallback
+    try{saved=JSON.parse(localStorage.getItem(name)??'null')??fallback}catch{/* Use defaults if saved data is unavailable. */}
+    return restore?restore(saved):saved
+  })
   useEffect(()=>{try{localStorage.setItem(name,JSON.stringify(value))}catch{/* Private browsing can disable storage. */}},[name,value])
   return [value,set] as const
 }
@@ -30,7 +45,7 @@ function route():Page{
 }
 function App(){
   const [page,setPage]=useState(route),[modal,open]=useState<Modal>(null),[detail,setDetail]=useState(0)
-  const [stored,savePrefs]=useSaved('options',defaults)
+  const [stored,savePrefs]=useSaved('options',defaults,restoreOptions)
   const prefs:Record<string,Value>={...defaults,...stored}
   const [recent,saveRecent]=useSaved('recent',[0,1,2,3,4,5]), [favorites,saveFav]=useSaved('favorites',[3,2,5,7])
   const [progress,saveProgress]=useSaved('progress',media.map(m=>m.at))
@@ -44,8 +59,9 @@ function App(){
   function receiver(action:ReceiverAction){
     if(!enabled&&(action==='start'||action==='restart'))return
     const policy=prefs.pairPolicy==='每次连接时验证'?'always':prefs.pairPolicy==='仅允许已配对设备'?'paired':'first'
-    bridge?.postMessage('receiver:'+JSON.stringify({action,name:String(prefs.name).trim(),policy,
-      software:prefs.hardware===false,preventSleep:prefs.wakeOnPlay!==false,display:prefs.display,autoFull:prefs.autoFull===true}))
+    send('receiver',{action,name:String(prefs.name).trim(),policy,software:prefs.hardware===false,
+      preventSleep:prefs.wakeOnPlay!==false,display:prefs.display,viewPolicy:prefs.viewPolicy,mirrorRatio:prefs.mirrorRatio,
+      mirrorMinimize:prefs.mirrorMinimize,holdEpisodes:prefs.holdEpisodes,opacity:prefs.opacity})
   }
   const [query,setQuery]=useState(''), [message,show]=useState(''), timer=useRef(0)
   const [systemLight,setSystemLight]=useState(matchMedia('(prefers-color-scheme: light)').matches)
@@ -60,7 +76,7 @@ function App(){
       receiver('stop')
       notify('连接验证已更改，请在「无线投屏」重新开启接收。')
     }else if(key==='name')notify('设备名称已保存，重新开启接收后生效。')
-    else if(key==='hardware'||key==='wakeOnPlay')notify('设置已保存，下次开启 AirPlay 接收时生效。')
+    else if(key==='hardware')notify('设置已保存，下次开启 AirPlay 接收时生效。')
   }
   function notify(msg:string){show(msg);clearTimeout(timer.current);timer.current=window.setTimeout(()=>show(''),2600)}
   function command(cmd:WindowCommand){
@@ -114,6 +130,10 @@ function App(){
     prefs.timer=deck.remainingEpisodes?(deck.remainingEpisodes===1?'本集结束':'再播两集'):deck.deadline?new Date(deck.deadline).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'关闭'
   }
   useNative('receive',()=>{setPref('castMethod',0);go('cast');receiver('start')})
+  // A drag changes the preferred display without moving the main window.
+  useNative<string>('mirrorDisplay',display=>{
+    if(display&&display!==prefs.display)savePrefs(x=>({...x,display}))
+  })
   useEffect(()=>{
     const onNative=(e:Event)=>{
       const msg=(e as MessageEvent<WindowState|{type:'airplay';value:AirPlayState}|{type:'receive'}>).data
@@ -129,7 +149,12 @@ function App(){
   useEffect(()=>{
     if(!enabled&&running)receiver('stop')
   },[enabled,running])
-  useEffect(()=>{if(running)receiver('layout')},[prefs.autoFull,prefs.display])
+  useEffect(()=>{
+    if(running&&enabled)receiver('layout')
+  },[running,enabled,prefs.viewPolicy,prefs.mirrorRatio,prefs.mirrorMinimize,prefs.holdEpisodes,prefs.opacity,prefs.wakeOnPlay,prefs.display])
+  useEffect(()=>{
+    if(airplay.privacy){setPref('castMethod',0);go('cast')}
+  },[airplay.privacy])
   useEffect(()=>{
     const sync=()=>go(route())
     const escape=(e:KeyboardEvent)=>{

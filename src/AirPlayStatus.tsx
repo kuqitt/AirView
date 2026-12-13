@@ -1,7 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Icon, Toggle, useApp } from './ui'
 import { useDlna } from './Dlna'
 import { send } from './native'
+
+const viewPolicies = { smart: '智能观影', landscape: '横屏即全屏', window: '仅跟随画幅' }
+const ratios = { smart: '智能适配', original: '原始比例', fill: '填满屏幕' }
+const modes = { ...ratios, manual: '手动调整' }
+
+export function MirrorChoice({ setting }: { setting: 'viewPolicy' | 'mirrorRatio' }) {
+  const { prefs, setPref } = useApp()
+  const policy = setting === 'viewPolicy'
+  return <div className="tabs avcast-choice" role="group" aria-label={policy ? '观影模式' : '镜像画幅'}>
+    {Object.entries(policy ? viewPolicies : ratios).map(([value, name]) =>
+      <button key={value} aria-pressed={prefs[setting] === value} onClick={() => setPref(setting, value)}>{name}</button>)}
+  </div>
+}
 
 export function airPlayNameIssue(name: string) {
   if (!name.trim()) return '请设置设备名称。'
@@ -24,7 +37,7 @@ export function useAirPlayStatus() {
   const canShowCode = canPair && (!!pin || (state === 'ready' && prefs.pairPolicy !== '每次连接时验证'))
   const label = {
     preview: '等待设备连接', idle: '接收未启动', starting: '正在开启接收', ready: '等待设备连接',
-    connecting: '正在连接', streaming: video ? '正在镜像' : audio ? '正在接收音频' : '设备已连接',
+    connecting: '正在连接', streaming: video ? airplay.privacy ? '已遮屏' : '正在镜像' : audio ? '正在接收音频' : '设备已连接',
     error: '接收失败', stopping: '正在停止接收',
   }[state]
   const title = !enabled && !active && !busy ? '接收已关闭' : pin ? '等待输入验证码' : label
@@ -35,9 +48,14 @@ export function useAirPlayStatus() {
 export function AirPlaySession() {
   const { airplay, prefs, receiver, open } = useApp()
   const { active, busy, enabled, title, name, pin, canShowCode, nameIssue } = useAirPlayStatus()
-  const { state, message, device, audio, video, address } = airplay
+  const { state, message, device, audio, video, address, viewWidth, viewHeight, width, height, mirrorMode, privacy } = airplay
   const failed = state === 'error'
   const streaming = state === 'streaming'
+  const mirroring = streaming && video
+  const source = width && height ? `${width} × ${height}` : ''
+  const view = viewWidth && viewHeight ? `${viewWidth} × ${viewHeight}` : source
+  const showButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (privacy) showButton.current?.focus() }, [privacy])
   const renamed = active && name !== prefs.name
   const icon = busy ? 'sync' : pin ? 'shield' : streaming ? 'cast_connected' : active ? 'radio' : failed ? 'error_outline' : 'airplay'
   const tone = busy ? 'retrying' : active ? 'linked' : failed ? 'offline' : 'off'
@@ -48,21 +66,24 @@ export function AirPlaySession() {
       <div className="row">
         <span className={'avcast-signal avcast-' + tone}><Icon name={icon} size={20} /></span>
         <strong>{title}</strong>
+        {mirroring && !privacy && <small>{airplay.mini ? '悬浮小窗' : airplay.fullscreen ? '全屏' : '窗口'}</small>}
         {active && device && <span className="muted ellipsis" title={device}>{device}</span>}
       </div>
       <p className="avcast-meta">
         <span>AirPlay</span>{address && <span>{address}</span>}
-        {streaming && <>{(video || prefs.castMethod !== 3) && <span>{video ? '已收到画面' : '等待画面'}</span>}<span>{audio ? '已收到声音' : '等待声音'}</span></>}
-        {video&&!!airplay.width&&<span title="手机报告的镜像画幅">{airplay.width} × {airplay.height}</span>}
+        {streaming && !video && prefs.castMethod !== 3 && <span>等待画面</span>}
+        {mirroring && <span title={source ? `原始画幅：${source}` : undefined}>{view || '已收到画面'}</span>}
+        {mirroring && mirrorMode && <span>{modes[mirrorMode]}</span>}
+        {streaming && <span>{audio ? '已收到声音' : '等待声音'}</span>}
       </p>
-      {detail && <p>{airplay.privacy?'镜像窗口已隐藏，声音仍在播放。':detail}</p>}
+      {privacy ? <p>{audio ? '镜像窗口已隐藏，声音仍在播放。' : '镜像窗口已隐藏，手机仍保持连接。'}</p> : detail && <p>{detail}</p>}
       {nameIssue ? <p className="avcast-invalid">{nameIssue}</p> : renamed && <p>重新开启接收后使用新名称「{prefs.name}」。</p>}
     </div>
     <div className="avcast-actions avcast-airplay-actions row">
       {busy ? <Button disabled>{title}</Button> : active ? <>
         <Button icon="stop" onClick={() => receiver('stop')}>停止接收</Button>
-        {streaming && video ? <>{!airplay.privacy&&<Button icon="visibility_off" onClick={()=>receiver('hide')}>遮屏</Button>}
-          <Button kind="primary" icon="open_in_new" onClick={() => receiver('show')}>{airplay.privacy?'恢复画面':'显示画面'}</Button></>
+        {mirroring ? <>{!privacy && <Button icon="visibility_off" onClick={()=>receiver('hide')}>遮屏</Button>}
+          <Button ref={showButton} kind="primary" icon="open_in_new" onClick={() => receiver('show')}>{privacy?'恢复画面':'显示画面'}</Button></>
           : enabled && state === 'ready' && !pin && !nameIssue && <Button icon="refresh" onClick={() => receiver('restart')}>重新开启</Button>}
         {canShowCode && <Button icon="shield-check" kind="primary" onClick={() => receiver('code')}>显示验证码</Button>}
       </> : nameIssue ? <Button icon="edit" kind="primary" onClick={() => open('rename')}>修改设备名称</Button>
@@ -79,12 +100,16 @@ export function AirPlayHint() {
 }
 
 function MirrorInfo() {
-  const { prefs } = useApp()
-  if (prefs.castMethod === 3) return <div className="avcast-mirror-info row"><Icon name="audio-lines" size={22} />
+  const { prefs, airplay } = useApp()
+  const mirroring = airplay.state === 'streaming' && airplay.video
+  if (prefs.castMethod === 3 && !mirroring) return <div className="avcast-mirror-info row"><Icon name="audio-lines" size={22} />
     <p>音频和屏幕镜像共用 AirPlay 接收。结束播放时，在手机的音频输出列表中切回本机。</p>
   </div>
-  return <div className="avcast-mirror-info row"><Icon name="monitor-smartphone" size={22} />
-    <p>连接后，镜像画面会在独立窗口中打开。结束投屏时，在手机控制中心选择「停止镜像」。</p>
+  return <div className="avcast-view row">
+    <span className="row"><Icon name="monitor-smartphone" size={19} />
+      {mirroring ? '双击画面切换全屏，按 Esc 退出。' : '连接后，悦投会在独立窗口中打开镜像画面。'}
+    </span>
+    <MirrorChoice setting="viewPolicy" />
   </div>
 }
 

@@ -38,6 +38,11 @@ internal sealed class DesktopOptions : IDisposable
         } catch { }
     }
     static string Display(Screen screen,int index) {return screen.Primary?"主显示器":"显示器 "+(index+1);}
+    internal static string DisplayName(Screen target) {
+        var screens = Screen.AllScreens;
+        for (int i = 0; i < screens.Length; ++i) if (screens[i].DeviceName == target.DeviceName) return Display(screens[i], i);
+        return "当前窗口所在屏幕";
+    }
     internal static Screen Monitor(Form form,string label) {
         var screens=Screen.AllScreens;
         for (int i=0;i<screens.Length;i++) if(Display(screens[i],i)==label) return screens[i];
