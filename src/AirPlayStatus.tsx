@@ -19,7 +19,9 @@ export function useAirPlayStatus() {
   const active = state === 'ready' || state === 'connecting' || state === 'streaming'
   const busy = state === 'starting' || state === 'stopping'
   const name = ((active || busy) && airplay.name) || String(prefs.name)
-  const pin = active && state !== 'streaming' ? airplay.pin : ''
+  const canPair = enabled && prefs.pairPolicy !== '仅允许已配对设备'
+  const pin = canPair && (state === 'ready' || state === 'connecting') ? airplay.pin : ''
+  const canShowCode = canPair && (!!pin || (state === 'ready' && prefs.pairPolicy !== '每次连接时验证'))
   const label = {
     preview: '等待设备连接', idle: '接收未启动', starting: '正在开启接收', ready: '等待设备连接',
     connecting: '正在连接', streaming: video ? '正在镜像' : audio ? '正在接收音频' : '设备已连接',
@@ -27,12 +29,12 @@ export function useAirPlayStatus() {
   }[state]
   const title = !enabled && !active && !busy ? '接收已关闭' : pin ? '等待输入验证码' : label
   const nameIssue = preview ? '' : airPlayNameIssue(String(prefs.name))
-  return { active, busy, enabled, preview, name, title, pin, nameIssue }
+  return { active, busy, enabled, preview, name, title, pin, canShowCode, nameIssue }
 }
 
 export function AirPlaySession() {
   const { airplay, prefs, receiver, open } = useApp()
-  const { active, busy, enabled, title, name, pin, nameIssue } = useAirPlayStatus()
+  const { active, busy, enabled, title, name, pin, canShowCode, nameIssue } = useAirPlayStatus()
   const { state, message, device, audio, video, address } = airplay
   const failed = state === 'error'
   const streaming = state === 'streaming'
@@ -56,12 +58,13 @@ export function AirPlaySession() {
       {detail && <p>{airplay.privacy?'镜像窗口已隐藏，声音仍在播放。':detail}</p>}
       {nameIssue ? <p className="avcast-invalid">{nameIssue}</p> : renamed && <p>重新开启接收后使用新名称「{prefs.name}」。</p>}
     </div>
-    <div className="avcast-actions row">
+    <div className="avcast-actions avcast-airplay-actions row">
       {busy ? <Button disabled>{title}</Button> : active ? <>
         <Button icon="stop" onClick={() => receiver('stop')}>停止接收</Button>
         {streaming && video ? <>{!airplay.privacy&&<Button icon="visibility_off" onClick={()=>receiver('hide')}>遮屏</Button>}
           <Button kind="primary" icon="open_in_new" onClick={() => receiver('show')}>{airplay.privacy?'恢复画面':'显示画面'}</Button></>
           : enabled && state === 'ready' && !pin && !nameIssue && <Button icon="refresh" onClick={() => receiver('restart')}>重新开启</Button>}
+        {canShowCode && <Button icon="shield-check" kind="primary" onClick={() => receiver('code')}>显示验证码</Button>}
       </> : nameIssue ? <Button icon="edit" kind="primary" onClick={() => open('rename')}>修改设备名称</Button>
         : !enabled ? <Button icon="settings" kind="primary" onClick={() => open('diagnostics')}>设置接收</Button>
         : <Button icon={failed ? 'refresh' : 'cast'} kind="primary" onClick={() => receiver(failed ? 'restart' : 'start')}>{failed ? '重试' : '开启接收'}</Button>}

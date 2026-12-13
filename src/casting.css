@@ -125,6 +125,7 @@
 .avcast-status p { color: var(--muted); font-size: 13px; padding-top: 6px; padding-left: 28px; }
 .avcast-live .avcast-status { min-width: min(240px, 100%); overflow-wrap: anywhere; }
 .avcast-live .avcast-status strong { flex: none; }
+.avcast-airplay-actions { flex-wrap: wrap; }
 .avcast-live .avcast-status p { user-select: text; }
 .avcast-live .avcast-status .avcast-invalid { color: var(--accent); }
 .avcast-meta { display: flex; flex-wrap: wrap; row-gap: 4px; font-variant-numeric: tabular-nums; }
@@ -162,6 +163,7 @@
   .avcast-guide h2 { font-size: 18px; }
   .avcast-steps { gap: 11px; }
   .avcast-session { padding: 16px 20px; }
+  .avcast-airplay-actions .btn { padding-inline: 12px; }
   .avcast-caption { margin-top: 0; margin-bottom: 0; }
   .avcast-methods button { padding: 10px 13px; }
 }

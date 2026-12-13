@@ -2,7 +2,7 @@
 
 [官网下载](https://airview.cooskin.cc/) · [GitHub 发布页与对应源码](https://github.com/kuqitt/AirView/releases/latest) · [隐私与数据](privacy.md) · [许可说明](license.md)
 
-适用于 AirView 悦投 1.0.1，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
+适用于 AirView 悦投 1.0.2，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
 
 电脑插网线，iPhone 连接同一路由器的主 Wi-Fi，手机不用装配套 App。按你想看的内容选择入口：
 
@@ -15,9 +15,9 @@
 
 ## 下载与安装
 
-**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.0.1-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Setup-x64.exe) 下载 `AirView-1.0.1-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
+**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.0.2-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Setup-x64.exe) 下载 `AirView-1.0.2-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
 
-1. 如需校验，下载同名的 `AirView-1.0.1-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.0.1-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.0.1-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
+1. 如需校验，下载同名的 `AirView-1.0.2-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.0.2-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.0.2-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
 2. 双击安装程序。默认只为当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\AirView`。也可选其他可写的独立本地目录，路径可含中文和空格，例如 `D:\影音工具\AirView 悦投`。
 3. 在「设置快捷方式」页，桌面和开始菜单默认都勾选，可以分别取消。完成时可以选择立即运行。若两项都取消，请从安装目录打开 `AirView.exe`。
 
@@ -28,7 +28,7 @@
   <img src="images/wizard-shortcuts.png" width="48%" alt="桌面和开始菜单快捷方式可分别勾选">
 </p>
 
-**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.0.1-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Win11-x64.zip.sha256)。
+**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.0.2-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.0.2/AirView-1.0.2-Win11-x64.zip.sha256)。
 
 文件名含 `receiver-sources` 的压缩包和 GitHub 自动生成的 `Source code` 供开发者使用。Windows 11 通常已带 WebView2；启动提示缺失时可安装微软的 [Evergreen WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -47,11 +47,24 @@
 1. 从开始菜单或桌面快捷方式打开「AirView 悦投」。免安装版运行解压目录中的 `AirView.exe`。
 2. 首页点「开始投屏」，或在「无线投屏 → iPhone / iPad」点「开启接收」。等待电脑显示「等待设备连接」。也可运行 `AirView.exe --receive` 直接开启接收。
 3. 首次接收或从旧版升级时，Windows 可能会询问是否允许「AirView 悦投」访问网络。在家中网络上确认允许。如果投屏页提示防火墙阻止连接，可点「允许家庭网络」，在 Windows 管理员授权窗口中确认。回到手机，重新打开镜像列表。
-4. iPhone 连接同一路由器的主 Wi-Fi，从右上角下拉控制中心，点两个重叠矩形的「屏幕镜像」，选「AirView 客厅」或你设置的设备名。在手机上输入电脑显示的四位验证码。
+4. iPhone 连接同一路由器的主 Wi-Fi，从右上角下拉控制中心，点两个重叠矩形的「屏幕镜像」，选「AirView 客厅」或你设置的设备名。如果手机提示输入「AirPlay 密码」，请填电脑置顶窗口里的[四位验证码](#airplay-验证码)。
 5. 先在「照片」中播放一段自己拍的有声视频。画面会打开在独立的镜像窗口中，声音从 Windows 默认音频设备输出。镜像窗口可按 `Alt + Enter` 切换全屏，最小化后可在悦投点「显示画面」。
 6. 在手机上选择「停止镜像」后，电脑可继续等待连接。电脑端点「停止接收」或退出悦投则关闭接收程序。
 
 镜像前建议打开 iPhone 的专注模式，避免通知同步到大屏。音频入口共用 AirPlay 接收器，使用 Windows 默认输出设备。可在设置里选显示器、开启横屏自动全屏。若已开启关闭窗口后留在托盘，右键托盘图标选择退出才能关闭程序。
+
+### AirPlay 验证码
+
+手机提示输入「AirPlay 密码」时，只需输入悦投显示的四位数字，无需输入手机解锁密码或 Wi-Fi 密码。即使悦投已缩到系统托盘或正在显示其他页面，验证码也会在电脑上单独置顶显示，不会暂停本地影片。
+
+**如果手机已经在等密码，电脑却看不到验证码**，请按以下顺序重试：
+
+1. 先在手机上取消旧的密码提示。
+2. 在电脑「设置 → 投屏与隐私 → 连接验证」确认已选「首次连接时验证」。如果刚修改过验证方式，请重新开启接收。
+3. 打开「无线投屏 → iPhone / iPad」，开启接收后点「显示验证码」。如果已在等待设备连接，直接点「显示验证码」即可。
+4. 在手机控制中心打开「屏幕镜像」，重新选择「AirView 客厅」或你设置的设备名，按提示输入电脑当前显示的四位数字。
+
+已配对设备按原来的规则连接，无需删除配对记录。「每次连接时验证」会在连接时要求验证码；「仅允许已配对设备」不接受新设备配对。
 
 ## 看长片、传视频和遥控
 

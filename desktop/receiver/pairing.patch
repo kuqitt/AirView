@@ -1,0 +1,309 @@
+diff --git a/lib/raop.c b/lib/raop.c
+index fb0d86d..446d847 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -93,6 +93,9 @@ struct raop_s {
+     char *nonce;
+     char *random_pw;
+     unsigned char auth_fail_count;
++#ifdef _WIN32
++    uint64_t airview_pw_until;
++#endif
+ 
+     /* used for setting HLS video language choices */
+     const char *lang;
+@@ -123,6 +126,7 @@ struct raop_conn_s {
+ #ifdef _WIN32
+     // Both checks are per RTSP connection, never inferred from the device name.
+     bool airview_registered, airview_verified;
++    unsigned airview_pin_generation;
+ #endif
+     bool have_active_remote;
+     sdp_t *sdp;
+diff --git a/lib/raop.h b/lib/raop.h
+index 951f894..d1aae91 100644
+--- a/lib/raop.h
++++ b/lib/raop.h
+@@ -110,6 +110,8 @@ struct raop_callbacks_s {
+     void  (*display_pin) (void *cls, char * pin);
+ #ifdef _WIN32
+     void  (*airview_auth)(bool accepted);
++    unsigned (*airview_pin)(char *digits);
++    bool (*airview_pin_valid)(unsigned generation, bool reject);
+     bool airview_paired_only;
+ #endif
+     void  (*register_client) (void *cls, const char *device_id, const char *pk_str, const char *name);
+diff --git a/lib/raop_handlers.h b/lib/raop_handlers.h
+index 9a5d155..fbb14f2 100644
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -254,6 +254,14 @@ raop_handler_pairpinstart(raop_conn_t *conn,
+                           char **response_data, int *response_datalen) {
+     raop_t *raop = conn->raop;
+     logger_log(raop->logger, LOGGER_INFO, "client sent PAIR-PIN-START request");
++#ifdef _WIN32
++    if (raop->callbacks.airview_pin) {
++        if (!raop->callbacks.airview_pin(NULL)) {
++            http_response_init(response, "RTSP/1.0", 500, "Cannot create pairing code");
++        }
++        return;
++    }
++#endif
+     int pin_4 = 0;
+     if (raop->pin > 9999) {
+         pin_4 = raop->pin % 10000;
+@@ -329,9 +337,22 @@ raop_handler_pairsetup_pin(raop_conn_t *conn,
+         method = NULL;
+         plist_get_string_val(req_user_node, &user);
+         logger_log(raop->logger, LOGGER_INFO, "pair-setup-pin:  device_id = %s", user);
+-        snprintf(pin, 6, "%04u", raop->pin % 10000);
+-        if (raop->pin < 10000) {
+-            raop->pin = 0;
++#ifdef _WIN32
++        // A phone may start directly here, or reconnect after pair-pin-start.
++        if (raop->callbacks.airview_pin) {
++            conn->airview_pin_generation = raop->callbacks.airview_pin(pin);
++            if (!conn->airview_pin_generation) {
++                plist_mem_free(user);
++                plist_free(req_root_node);
++                goto authentication_failed;
++            }
++        } else
++#endif
++        {
++            snprintf(pin, 6, "%04u", raop->pin % 10000);
++            if (raop->pin < 10000) {
++                raop->pin = 0;
++            }
+         }
+         int ret = srp_new_user(conn->session, raop->pairing, (const char *) user,
+                                (const char *) pin, &salt, &len_salt, &pk, &len_pk);
+@@ -353,6 +374,13 @@ raop_handler_pairsetup_pin(raop_conn_t *conn,
+         http_response_add_header(response, "Content-Type", "application/x-apple-binary-plist");
+         return;
+     } else if (PLIST_IS_DATA(req_pk_node) && PLIST_IS_DATA(req_proof_node)) {
++#ifdef _WIN32
++        if (raop->callbacks.airview_pin_valid &&
++            !raop->callbacks.airview_pin_valid(conn->airview_pin_generation, false)) {
++            plist_free(req_root_node);
++            goto authentication_failed;
++        }
++#endif
+         /* this is the second part of pair-setup-pin request */
+         char *client_pk = NULL;
+         char *client_proof = NULL;
+@@ -392,6 +420,13 @@ raop_handler_pairsetup_pin(raop_conn_t *conn,
+         http_response_add_header(response, "Content-Type", "application/x-apple-binary-plist");
+         return;
+     } else if (PLIST_IS_DATA(req_epk_node) && PLIST_IS_DATA(req_authtag_node)) {
++#ifdef _WIN32
++        if (raop->callbacks.airview_pin_valid &&
++            !raop->callbacks.airview_pin_valid(conn->airview_pin_generation, false)) {
++            plist_free(req_root_node);
++            goto authentication_failed;
++        }
++#endif
+         /* this is the third part of pair-setup-pin request */
+         char *client_epk = NULL;
+         char *client_authtag = NULL;
+@@ -440,6 +475,12 @@ raop_handler_pairsetup_pin(raop_conn_t *conn,
+         return;
+     }
+  authentication_failed:;
++#ifdef _WIN32
++    if (raop->callbacks.airview_pin_valid) {
++        raop->callbacks.airview_pin_valid(conn->airview_pin_generation, true);
++        conn->airview_pin_generation = 0;
++    }
++#endif
+     http_response_init(response, "RTSP/1.0", 470, "Client Authentication Failure");
+ }
+ 
+@@ -656,14 +697,22 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+         }
+         int len = 0;
+         const char *password = raop->callbacks.passwd(raop->callbacks.cls, &len);
++        bool managed_challenge = false;
++#ifdef _WIN32
++        managed_challenge = len == -1 && raop->callbacks.airview_auth;
++        if (managed_challenge && raop->random_pw && GetTickCount64() >= raop->airview_pw_until) {
++            free(raop->random_pw);
++            raop->random_pw = NULL;
++        }
++#endif
+         // len = -1 means use a random password for this connection; len = 0 means no password
+-        if (len == -1 && raop->random_pw && raop->auth_fail_count >= MAX_PW_ATTEMPTS) {
++        if (!managed_challenge && len == -1 && raop->random_pw && raop->auth_fail_count >= MAX_PW_ATTEMPTS) {
+             // change random_pw after MAX_PW_ATTEMPTS  failed authentication attempts
+             logger_log(raop->logger, LOGGER_INFO, "Too many authentication failures: generate new random password");
+             free(raop->random_pw);
+             raop->random_pw = NULL;
+         }
+-        if (len == -1 && !raop->random_pw) {
++        if (!managed_challenge && len == -1 && !raop->random_pw) {
+             // get and store 4 random digits
+             int pin_4  = random_pin();
+             if (pin_4 < 0) {
+@@ -680,7 +729,7 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+             }
+             raop->auth_fail_count = 0;
+         }
+-        if (len == -1 && !authorization && raop->random_pw) {
++        if (!managed_challenge && len == -1 && !authorization && raop->random_pw) {
+             if (raop->callbacks.display_pin) {
+                 raop->callbacks.display_pin(raop->callbacks.cls, raop->random_pw);
+             }
+@@ -696,7 +745,7 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+             }
+             char nonce_string[33] = { '\0' };
+             //bool stale = false;  //not implemented
+-            if (len && authorization) {
++            if (len && authorization && password && raop->nonce) {
+                 const char *nonce = strstr(authorization, "nonce=\"");
+                 nonce = nonce ? nonce + strlen("nonce=\"") : NULL;
+                 if (nonce) {
+@@ -736,6 +785,28 @@ raop_handler_authorize(raop_conn_t *conn, http_request_t *request,
+                 logger_log(raop->logger, LOGGER_INFO, "Client authentication %s", (conn->authenticated ? "success" : "failure"));
+             }
+             if (!conn->authenticated) {
++#ifdef _WIN32
++                // A phone may send a saved password on the first request. If
++                // it fails, show the actual challenge that will accompany 401.
++                if (managed_challenge) {
++                    if (!raop->random_pw || raop->auth_fail_count >= MAX_PW_ATTEMPTS) {
++                        int next = random_pin();
++                        if (!raop->random_pw) raop->random_pw = calloc(pin_len + 1 + 18, 1);
++                        if (next < 1 || !raop->random_pw) {
++                            free(raop->random_pw);
++                            raop->random_pw = NULL;
++                            http_response_init(response, "RTSP/1.0", 500, "Cannot create pairing code");
++                            return false;
++                        }
++                        snprintf(raop->random_pw, pin_len + 1, "%04u", (unsigned) next);
++                        snprintf(raop->random_pw + pin_len + 1, 18, "%s", deviceID);
++                        raop->auth_fail_count = 0;
++                    }
++                    raop->airview_pw_until = GetTickCount64() + 120000;
++                    raop->callbacks.display_pin(raop->callbacks.cls, raop->random_pw);
++                    raop->auth_fail_count++;
++                }
++#endif
+                 /* create a nonce */
+                 const char *url = http_request_get_url(request);
+                 unsigned char nonce[16] = { '\0' };
+diff --git a/uxplay.cpp b/uxplay.cpp
+index 2701c2e..659b872 100644
+--- a/uxplay.cpp
++++ b/uxplay.cpp
+@@ -226,15 +226,23 @@ static FILE *airview = NULL;
+ static GMutex airview_lock;
+ static unsigned airview_state = 0;
+ static bool airview_paired_only = false;
++// The GLib command reader and the RTSP worker must share one pending challenge.
++// An IDLE transport notification alone does not end a pairing attempt.
++static unsigned airview_pin_generation = 0;
++static gint64 airview_pin_until = 0;
++static int airview_pin_number = 0;
++extern "C" int random_pin(void);
+ enum AirViewState { AV_PIN=1, AV_AUTH=2, AV_CLIENT=4, AV_AUDIO=8, AV_VIDEO=16, AV_DENIED=32 };
+ 
+-static void airview_emit(const char *event, unsigned state = 0, const char *value = NULL) {
+-    if (!airview) return;
+-    g_mutex_lock(&airview_lock);
++static void airview_emit_locked(const char *event, unsigned state, const char *value) {
+     bool send = true;
+     if (state == AV_PIN) {
+         airview_state = AV_PIN;
+     } else if (state) {
++        if (state == AV_AUTH || state == AV_DENIED || state == AV_CLIENT) {
++            airview_pin_number = 0;
++            airview_pin_until = 0;
++        }
+         // A disconnect can race a final buffer from a retiring RTP thread.
+         if ((state == AV_AUDIO || state == AV_VIDEO) && !(airview_state & AV_CLIENT)) send = false;
+         if (airview_state & state) send = false;
+@@ -247,9 +255,65 @@ static void airview_emit(const char *event, unsigned state = 0, const char *valu
+         fprintf(airview, "AIRVIEW %s%s%s\n", event, value ? " " : "", value ? value : "");
+         fflush(airview);
+     }
++}
++
++static void airview_emit(const char *event, unsigned state = 0, const char *value = NULL) {
++    if (!airview) return;
++    g_mutex_lock(&airview_lock);
++    airview_emit_locked(event, state, value);
+     g_mutex_unlock(&airview_lock);
+ }
+ 
++static void airview_pin_failed_locked(void) {
++    airview_pin_number = 0;
++    airview_pin_until = 0;
++    airview_state &= ~AV_PIN;
++    airview_emit_locked("PIN_FAILED", 0, NULL);
++}
++
++// Return a generation, not the PIN, so a stale SRP exchange on an older
++// socket cannot complete or cancel a newer challenge after its expiry.
++static unsigned airview_get_pin(char *digits, bool manual) {
++    g_mutex_lock(&airview_lock);
++    if (manual && (airview_state & (AV_AUTH | AV_CLIENT))) {
++        g_mutex_unlock(&airview_lock);
++        return 0;
++    }
++    const gint64 now = g_get_monotonic_time();
++    if (now >= airview_pin_until) {
++        int next;
++        do { next = random_pin(); } while (next == airview_pin_number);
++        if (next < 1) {
++            airview_pin_failed_locked();
++            g_mutex_unlock(&airview_lock);
++            return 0;
++        }
++        airview_pin_number = next;
++        if (++airview_pin_generation == 0) ++airview_pin_generation;
++    }
++    airview_pin_until = now + 120 * G_TIME_SPAN_SECOND;
++    const unsigned generation = airview_pin_generation;
++    char code[5];
++    snprintf(code, sizeof(code), "%04u", (unsigned) airview_pin_number);
++    if (digits) memcpy(digits, code, sizeof(code));
++    airview_emit_locked("PIN", AV_PIN, code);
++    g_mutex_unlock(&airview_lock);
++    return generation;
++}
++
++static unsigned airview_pair_pin(char *digits) {
++    return airview_get_pin(digits, false);
++}
++
++static bool airview_pin_valid(unsigned generation, bool reject) {
++    g_mutex_lock(&airview_lock);
++    bool current = generation && generation == airview_pin_generation && airview_pin_number;
++    bool valid = current && !reject && g_get_monotonic_time() < airview_pin_until;
++    if (current && !valid) airview_pin_failed_locked();
++    g_mutex_unlock(&airview_lock);
++    return valid;
++}
++
+ extern "C" void airview_geometry(unsigned width, unsigned height) {
+     char size[32];
+     snprintf(size, sizeof(size), "%u %u", width, height);
+@@ -299,6 +363,7 @@ static bool airview_quit_requested(void) {
+     for (DWORD i = 0; i < got; ++i) {
+         if (buf[i] == '\n') {
+             if (line == "quit") return true;
++            if (line == "pin" && pin_pw == 1 && !airview_paired_only) airview_get_pin(NULL, true);
+             line.clear();
+         } else if (buf[i] != '\r' && line.size() <= 4) {
+             line.push_back(buf[i]);
+@@ -3375,6 +3440,10 @@ static int start_raop_server (unsigned short display[5], unsigned short tcp[3],
+     if (airview) {
+         raop_cbs.airview_auth = airview_auth;
+         raop_cbs.airview_paired_only = airview_paired_only;
++        if (pin_pw == 1 && !airview_paired_only) {
++            raop_cbs.airview_pin = airview_pair_pin;
++            raop_cbs.airview_pin_valid = airview_pin_valid;
++        }
+     }
+ #endif
+     raop_cbs.register_client = register_client;

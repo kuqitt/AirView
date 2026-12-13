@@ -8,7 +8,7 @@ export type AirPlayState={
   width?:number;height?:number;privacy?:boolean
   firewall:'checking'|'unknown'|'allowed'|'needed'; firewallMessage:string
 }
-export type ReceiverAction='start'|'stop'|'restart'|'show'|'hide'|'layout'|'firewall'
+export type ReceiverAction='start'|'stop'|'restart'|'code'|'show'|'hide'|'layout'|'firewall'
 export type AppState = {
   deck:Deck|null
   airplay:AirPlayState;receiver:(action:ReceiverAction)=>void

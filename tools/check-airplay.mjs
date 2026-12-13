@@ -80,14 +80,14 @@ async function discovery(label, type) {
     assert(ptr && txt, `Missing ${type} service or pairing flag`)
     assert.equal(srv,port+1)
     assert.equal(addr,address)
-    console.log(`${type} PTR, TXT, SRV, A OK: ${address}:${srv}`)
+    console.log(`${type} PTR, TXT, SRV, A OK`)
   } finally { socket.close() }
 }
 
-async function control(wait) {
+async function control(run) {
   const client=net.connect({host:address,port:port+1})
   let seq=0
-  async function request(method) {
+  async function request(method, payload=Buffer.alloc(0), status=200) {
     const reply=new Promise((resolve,reject)=>{
       let data=Buffer.alloc(0)
       function onData(chunk) {
@@ -103,13 +103,22 @@ async function control(wait) {
       }
       client.on('data',onData).once('error',reject)
     })
-    client.write(`${method} RTSP/1.0\r\nCSeq: ${++seq}\r\nUser-Agent: AirPlay/550.10\r\nContent-Length: 0\r\n\r\n`)
+    const type=payload.length?'Content-Type: application/x-apple-binary-plist\r\n':''
+    client.write(Buffer.concat([Buffer.from(`${method} RTSP/1.0\r\nCSeq: ${++seq}\r\nUser-Agent: AirPlay/550.10\r\n${type}Content-Length: ${payload.length}\r\n\r\n`),payload]))
     const {header,body}=await timeout(reply,method)
-    assert.match(header,/^RTSP\/1\.0 200 OK/)
+    assert(header.startsWith(`RTSP/1.0 ${status} `), `Unexpected status for ${method}`)
     return {header,body}
   }
   try {
     await timeout(once(client,'connect'),'RTSP connect')
+    await run(request)
+  } finally { client.destroy() }
+}
+
+async function startPairing(child, wait) {
+  child.stdin.write('pin\n')
+  const code=await wait('PIN')
+  await control(async request=>{
     assert.match((await request('OPTIONS *')).header,/Public: .*SETUP/i)
     const info=await request('GET /info')
     assert.equal(info.body.toString('ascii',0,8),'bplist00')
@@ -117,20 +126,36 @@ async function control(wait) {
     assert(info.body.includes(Buffer.from(name,'utf16le').swap16())||info.body.includes(name))
     console.log('RTSP OPTIONS + /info OK: UTF-8 name, display and audio capabilities')
     await request('POST /pair-pin-start')
-    await wait('PIN')
-  } finally { client.destroy() }
+    assert(code===await wait('PIN'),'Phone and desktop must display the same code')
+  })
   await wait('IDLE')
-  console.log('Four-digit PIN event and reset after disconnect OK')
+  child.stdin.write('pin\n')
+  assert(code===await wait('PIN'),'Pairing code changed on disconnect')
+  return code
 }
 
-async function session(restart) {
+async function setupPairing(wait, expected) {
+  // Binary plist for {method: "pin", user: "02:00:00:00:00:01"} (test device).
+  const start=Buffer.from('YnBsaXN0MDDSAQIDBFZtZXRob2RUdXNlclNwaW5fEBEwMjowMDowMDowMDowMDowMQgNFBkdAAAAAAAAAQEAAAAAAAAABQAAAAAAAAAAAAAAAAAAADE=', 'base64')
+  await control(async request=>{
+    const {body}=await request('POST /pair-setup-pin',start)
+    assert(body.subarray(0,8).equals(Buffer.from('bplist00')) && body.includes('salt') && body.includes('pk'))
+    const code=await wait('PIN')
+    if(expected)assert(code===expected,'Pairing code changed on the second connection')
+  })
+  await wait('IDLE')
+  console.log(expected?'Manual display, pair-pin-start and reconnect share one PIN OK':'Direct pair-setup-pin displays a PIN OK')
+}
+
+async function session(mode) {
   const args = ['-pin','-reg','clients.txt','-key','identity.pem','-m',id,'-p',String(port),
     '-s','1920x1080','-fps','60','-nofreeze','-vs','d3d11videosink','-as','wasapisink']
-  if(restart)args.push('-avdec')
+  if(mode==='direct')args.push('-avdec')
+  if(mode==='always')args.splice(0,3,'-pw')
   const plugins=path.join(root,'plugins')
   const child=spawn(path.join(root,pkg.productName+'.exe'),args,{cwd:profile,windowsHide:true,env:{
     ...process.env,Path:[root,path.join(process.env.SystemRoot,'System32'),process.env.SystemRoot].join(';'),
-    AIRVIEW_NAME:name,AIRVIEW_IPV4:address,AIRVIEW_PAIRED_ONLY:'0', GST_REGISTRY_FORK:'no',
+    AIRVIEW_NAME:name,AIRVIEW_IPV4:address,AIRVIEW_PAIRED_ONLY:mode==='paired'?'1':'0', GST_REGISTRY_FORK:'no',
     GST_PLUGIN_SYSTEM_PATH_1_0:plugins,GST_PLUGIN_PATH_1_0:plugins,GST_REGISTRY_1_0:path.join(profile,'registry.bin'),
     GST_PLUGIN_SCANNER_1_0:path.join(root,'gst-plugin-scanner.exe'),
   }})
@@ -141,25 +166,44 @@ async function session(restart) {
     const {value,done}=await timeout(lines.next(),event,15000)
     assert(!done,`Receiver exited before ${event} (status ${child.exitCode})`)
     assert(event==='PIN'?/^AIRVIEW PIN \d{4}$/.test(value):value==='AIRVIEW '+event,`Expected ${event}`)
+    if(event==='PIN')return value.slice('AIRVIEW PIN '.length)
   }
   try {
     await wait('READY')
-    if(!restart){
+    if(mode==='reconnect'){
       await discovery(name,'_airplay._tcp.local')
       await discovery(id.replaceAll(':','')+'@'+name,'_raop._tcp.local')
-      await control(wait)
+      await setupPairing(wait,await startPairing(child,wait))
+    } else if(mode==='direct') {
+      await setupPairing(wait)
+    } else if(mode==='always') {
+      // Initial SETUP for a dummy device; stop at the AirPlay password prompt.
+      const setup=Buffer.from('YnBsaXN0MDDTAQIDBAUGWGRldmljZUlEU2VpdlRla2V5XxARMDI6MDA6MDA6MDA6MDA6MDFPEBAAAAAAAAAAAAAAAAAAAAAATxBIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA8YHCE1SAAAAAAAAAEBAAAAAAAAAAcAAAAAAAAAAAAAAAAAAACT','base64')
+      await control(async request=>{
+        await request(`SETUP rtsp://${address}/1`,setup,401)
+        await wait('PIN')
+      })
+      await wait('IDLE')
+      console.log('Per-connection verification shows a PIN when the phone asks for a password OK')
+    } else {
+      child.stdin.write('pin\n')
+      await control(request=>request('POST /pair-pin-start',undefined,403))
+      await wait('DENIED')
+      console.log('Paired-only mode refuses new pairing OK')
     }
     child.stdin.write('quit\n')
     assert.equal(await timeout(closed,'Graceful shutdown'),0)
-    console.log(restart?'Restart on same ports with software decoding and clean exit OK':'Clean shutdown OK')
+    console.log(mode==='direct'?'Restart on same ports with software decoding and clean exit OK':'Clean shutdown OK')
   } finally {
     if(child.exitCode===null)child.kill()
     await closed
   }
 }
 try {
-  await session(false)
-  await session(true)
+  await session('reconnect')
+  await session('direct')
+  await session('paired')
+  await session('always')
 } finally {
   assert(path.dirname(profile)===tmpdir() && path.basename(profile).startsWith('AirView-test-'))
   await rm(profile,{recursive:true,maxRetries:3})

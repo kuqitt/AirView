@@ -59,7 +59,7 @@ function Instructions({ method }: { method: Method }) {
     {!preview && method.channel === 'dlna' && <li>在电脑上确认片源后播放</li>}
     {live && <li>{prefs.pairPolicy === '仅允许已配对设备'
       ? '仅允许已配对的设备。首次使用请到「设置 → 投屏与隐私」将连接验证改为「首次连接时验证」。'
-      : `${prefs.pairPolicy === '每次连接时验证' ? '每次' : '首次'}连接时，在手机上输入电脑显示的四位验证码`}</li>}
+      : `${prefs.pairPolicy === '每次连接时验证' ? '每次' : '首次'}连接时，手机若提示输入「AirPlay 密码」，请填写电脑显示的四位验证码`}</li>}
   </ol>
 }
 

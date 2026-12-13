@@ -2,7 +2,7 @@
   "name": "airview-desktop",
   "productName": "AirView 悦投",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "SEE LICENSE IN LICENSE",
   "description": "AirView 悦投 · Windows 11 家庭投屏、传片与本地播放",
   "homepage": "https://airview.cooskin.cc/",
@@ -10,6 +10,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "check:airplay": "node tools/check-airplay.mjs",
+    "check:pairing": "powershell -NoProfile -STA -ExecutionPolicy RemoteSigned -File tools/check-pairing-window.ps1",
     "check:updates": "node tools/check-updates.mjs",
     "build": "npm run check && node tools/build.mjs",
     "receiver": "node desktop/receiver/compile.mjs",

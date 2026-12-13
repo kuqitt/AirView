@@ -19,7 +19,7 @@ const {productName,version}=JSON.parse(await readFile(standalone?path.join(here,
 const branding=JSON.stringify({productName,version})
 const executable=productName+'.exe'
 const binary=path.join(cache,'AirViewReceiver.exe')
-const patches=['events.patch','network.patch','geometry.patch']
+const patches=['events.patch','network.patch','geometry.patch','pairing.patch']
 // Apply UxPlay-relative paths even when the build runs inside an AirView checkout.
 // Otherwise git apply can report success while silently skipping every file.
 const options={cwd:source,windowsHide:true,env:{...process.env,GIT_CEILING_DIRECTORIES:cache,PATH:path.join(prefix,'bin')+';'+process.env.PATH}}
@@ -31,7 +31,8 @@ export async function compile(){
   await mkdir(source,{recursive:true})
   await command('tar.exe',['-xf','../uxplay.zip','--strip-components=1'])
   for(const patch of patches)await command('git.exe',['-c','core.autocrlf=false','apply','--whitespace=nowarn',path.join(here,patch)])
-  if (!(await readFile(path.join(source,'uxplay.cpp'),'utf8')).includes('airview_geometry(')) throw Error('UxPlay patches were not applied')
+  const main=await readFile(path.join(source,'uxplay.cpp'),'utf8')
+  if (!main.includes('airview_geometry(') || !main.includes('airview_pair_pin(')) throw Error('UxPlay patches were not applied')
   const sources=['uxplay.cpp']
   for(const dir of ['lib','lib/mdnsd','lib/playfair','lib/fairplay_v2','lib/llhttp','renderers']){
     for(const file of await readdir(path.join(source,dir)))if(file.endsWith('.c')) sources.push(dir+'/'+file)

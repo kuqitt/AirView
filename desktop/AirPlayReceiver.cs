@@ -35,7 +35,10 @@ internal sealed class AirPlayReceiver : IDisposable
     readonly Action<string> publish;
     Process process;
     Request restart;
-    bool disposed, video, audio, preventSleep, sleepInhibited, denied;
+    bool disposed, video, audio, preventSleep, sleepInhibited, firstPairing;
+    string pairingError = "";
+    PairingPrompt prompt;
+    readonly Timer pinTimer = new Timer { Interval = 120000 };
     int firewallCheck;
     string state = "idle", name = "", message = "", address = "", pin = "", device = "";
     string firewall = "unknown", firewallMessage = "", failure = "";
@@ -60,6 +63,7 @@ internal sealed class AirPlayReceiver : IDisposable
     {
         this.owner = owner;
         this.publish = publish;
+        pinTimer.Tick += (s,e) => SetState("ready", "验证码已超时，请在手机上重新选择本机。");
     }
 
     internal bool Starting { get { return state == "starting" || firewall == "checking"; } }
@@ -102,6 +106,12 @@ internal sealed class AirPlayReceiver : IDisposable
             case "stop": Stop(null, ""); break;
             case "restart": Stop(request, ""); break;
             case "start": Start(request); break;
+            case "code":
+                if (process == null) break;
+                if (pin.Length != 0) ShowPin();
+                else if (firstPairing && state == "ready" && !WriteCommand(process, "pin"))
+                    SetState("ready", "无法获取验证码，请重新开启接收。");
+                break;
             case "show": privacy=false; Publish(); Arrange(true); break;
             case "hide": if (video) {privacy=true; Publish(); Arrange(false);} break;
             case "layout": display=request.display;autoFull=request.autoFull;placed=false;Arrange(false);break;
@@ -130,11 +140,32 @@ internal sealed class AirPlayReceiver : IDisposable
         } }));
     }
 
+    void ShowPin()
+    {
+        try {
+            if (prompt == null || prompt.IsDisposed)
+                prompt = new PairingPrompt(owner, name, DesktopOptions.Monitor(owner, display));
+            prompt.Display(pin);
+        } catch (System.ComponentModel.Win32Exception) {
+            // Keep the inline code available if Windows cannot create a popup.
+            message = "请在无线投屏页面查看验证码。";
+            Publish();
+        }
+    }
+
+    void ClearPin()
+    {
+        pinTimer.Stop();
+        pin = "";
+        if (prompt != null && !prompt.IsDisposed) prompt.Dispose();
+        prompt = null;
+    }
+
     void SetState(string next, string text)
     {
         state = next;
         message = text;
-        if (state != "connecting") pin = "";
+        if (state != "connecting") ClearPin();
         if (state != "streaming" && state != "connecting") {
             device = ""; video = audio = false;
             ++layoutGeneration; width=height=0; privacy=placed=maximizedMirror=false;mirror=IntPtr.Zero;
@@ -184,7 +215,8 @@ internal sealed class AirPlayReceiver : IDisposable
         ++firewallCheck;
         firewall = "unknown"; firewallMessage = "";
         failure = "";
-        denied = false;
+        pairingError = "";
+        firstPairing = request.policy != "paired" && request.policy != "always";
         preventSleep = request.preventSleep;
         display=request.display;autoFull=request.autoFull;
         if (address.Length == 0) { SetState("error", "未找到家庭网络，请检查网线或 Wi-Fi 后重试。"); return; }
@@ -244,23 +276,24 @@ internal sealed class AirPlayReceiver : IDisposable
         if (state == "stopping" || !line.StartsWith("AIRVIEW ", StringComparison.Ordinal)) return;
         string[] fields = line.Split(new[]{' '}, 3);
         switch (fields[1]) {
-            case "READY": SetState("ready", ""); break;
+            case "READY": if (state == "starting") SetState("ready", ""); break;
             case "PIN":
                 if (fields.Length != 3 || !Regex.IsMatch(fields[2], "^[0-9]{4}$")) return;
-                denied = false;
+                pairingError = "";
                 pin = fields[2];
+                pinTimer.Stop(); pinTimer.Start();
                 SetState("connecting", "");
-                if (owner.WindowState == FormWindowState.Minimized) owner.WindowState = FormWindowState.Normal;
-                owner.Activate();
+                ShowPin();
                 break;
             case "AUTH":
-                pin = ""; denied = false;
+                ClearPin(); pairingError = "";
                 if (state != "streaming") SetState("connecting", "验证通过，正在等待媒体数据…");
                 break;
             case "CLIENT":
                 if (fields.Length != 3 || fields[2].Length > 350) return;
                 try { device = Regex.Replace(Encoding.UTF8.GetString(Convert.FromBase64String(fields[2])), @"\p{C}", ""); }
                 catch (FormatException) { return; }
+                ClearPin(); pairingError = "";
                 if (state != "streaming") SetState("connecting", "正在协商音视频格式…");
                 break;
             case "AUDIO": case "VIDEO":
@@ -277,8 +310,16 @@ internal sealed class AirPlayReceiver : IDisposable
                 width=w;height=h;
                 if (video) { Publish(); Arrange(false); }
                 break;
-            case "DENIED": denied = true; goto case "IDLE";
-            case "IDLE": SetState("ready", denied ? "新设备未获允许。如需配对，请修改连接验证设置后重新开启。" : ""); break;
+            case "DENIED":
+                pairingError = "新设备未获允许。如需配对，请修改连接验证设置后重新开启。";
+                SetState("ready", pairingError); break;
+            case "PIN_FAILED":
+                pairingError = "验证码无效或已过期，请在手机上重新选择本机。";
+                SetState("ready", pairingError); break;
+            case "IDLE":
+                // iOS may open a fresh TCP connection to finish the same pairing.
+                if (pin.Length == 0) SetState("ready", pairingError);
+                break;
         }
     }
 
@@ -367,15 +408,16 @@ internal sealed class AirPlayReceiver : IDisposable
         else SetState(failure == "" ? "idle" : "error", failure);
     }
 
-    static void Quit(Process child)
+    static bool WriteCommand(Process child, string command)
     {
         try {
-            byte[] quit = Encoding.ASCII.GetBytes("quit\n");
-            child.StandardInput.BaseStream.Write(quit, 0, quit.Length);
+            byte[] bytes = Encoding.ASCII.GetBytes(command + "\n");
+            child.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
             child.StandardInput.BaseStream.Flush();
+            return true;
         }
-        catch (IOException) { }
-        catch (InvalidOperationException) { }
+        catch (IOException) { return false; }
+        catch (InvalidOperationException) { return false; }
     }
 
     async void Stop(Request next, string error)
@@ -390,7 +432,7 @@ internal sealed class AirPlayReceiver : IDisposable
         }
         if (state == "stopping") return;
         SetState("stopping", "");
-        Quit(child);
+        WriteCommand(child, "quit");
         await Task.Delay(2500);
         if (child == process && !child.HasExited) {
             try { child.Kill(); } catch (InvalidOperationException) { }
@@ -403,7 +445,7 @@ internal sealed class AirPlayReceiver : IDisposable
         if (child == null) return;
         process = null;
         try {
-            Quit(child);
+            WriteCommand(child, "quit");
             if (!child.WaitForExit(1500)) child.Kill();
         } catch (InvalidOperationException) { }
         finally { child.Dispose(); }
@@ -412,6 +454,7 @@ internal sealed class AirPlayReceiver : IDisposable
     public void Dispose()
     {
         disposed = true;
+        ClearPin(); pinTimer.Dispose();
         if (sleepInhibited) SetThreadExecutionState(0x80000000u);
         Release();
     }

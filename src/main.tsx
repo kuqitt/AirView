@@ -131,12 +131,6 @@ function App(){
   },[enabled,running])
   useEffect(()=>{if(running)receiver('layout')},[prefs.autoFull,prefs.display])
   useEffect(()=>{
-    if(!airplay.pin)return
-    if(prefs.castMethod!==3)setPref('castMethod',0)
-    if(deck)send('system',{action:'show'})
-    go('cast')
-  },[airplay.pin])
-  useEffect(()=>{
     const sync=()=>go(route())
     const escape=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||e.defaultPrevented)return
