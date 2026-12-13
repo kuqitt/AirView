@@ -12,6 +12,7 @@ generated-images/
 *.ppk
 *.tmp
 *.zip.sha256
+*.exe.sha256
 *.exe
 *.dll
 *.userprefs
@@ -23,6 +24,8 @@ AirView-*.zip
 latest.json
 *.pem
 *.tsbuildinfo
+__pycache__/
+*.sqlite3*
 *.pass
 *.sqlite*
 *.db

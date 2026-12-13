@@ -54,4 +54,6 @@ This software is based in part on the work of the FreeType Team. Portions of thi
 | [Microsoft.Web.WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) | Core、WinForms、Loader 文件按 SDK 随附的 `WebView2-LICENSE.txt` 和 `WebView2-NOTICE.txt` 分发。另由系统提供的 WebView2 Runtime 和 .NET Framework 适用微软各自的条款。 |
 | LucidePNG、Lucide、Feather 和 Google Material Icons | ISC、MIT 和 Apache-2.0。原始 PNG 与逐项来源见 [视觉素材记录](ASSETS.md)，解压目录下的 `lucide/` 和 `icons/` 保留许可与来源清单。 |
 
+Windows 安装向导使用 [Inno Setup 7.1.1](https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1) 及其随附的[简体中文翻译](https://github.com/jrsoftware/issrc/blob/is-7_1_1/Files/Languages/ChineseSimplified.isl)。版权与使用条款见 [Inno Setup License](https://github.com/jrsoftware/issrc/blob/is-7_1_1/license.txt)。
+
 构建、测试工具的版本和许可可从 [npm 锁定清单](https://github.com/kuqitt/AirView/blob/v1.0.0/package-lock.json) 及各工具的发行包中查阅。重新分发时，请按所使用组件的条款保留声明并提供匹配的对应源码。

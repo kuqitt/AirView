@@ -41,6 +41,7 @@ internal sealed class AirView : Form
     readonly PhoneHub phone;
     readonly DlnaReceiver dlna;
     readonly UpdateClient updates;
+    readonly UsageStats usage;
     string readyEvent;
     bool closing;
     bool receiveOnLaunch;
@@ -62,11 +63,12 @@ internal sealed class AirView : Form
         System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.SystemDefault;
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new AirView(capture ? args[1] : null,
-            capture && args.Length > 2 && args[2].StartsWith("#") ? args[2] : "", Array.IndexOf(args,"--receive") >= 0));
+            capture && args.Length > 2 && args[2].StartsWith("#") ? args[2] : "", Array.IndexOf(args,"--receive") >= 0,
+            !capture && UsageStats.Available(AppDomain.CurrentDomain.BaseDirectory, args)));
         return Environment.ExitCode;
     }
 
-    AirView(string screenshot, string hash, bool receive)
+    AirView(string screenshot, string hash, bool receive, bool allowUsage)
     {
         shot = screenshot;
         route = hash;
@@ -96,10 +98,12 @@ internal sealed class AirView : Form
         Environment.SetEnvironmentVariable("AIRVIEW_UPDATE_READY", null);
         updates = new UpdateClient(Path.Combine(Path.GetDirectoryName(directory), "Updates"), shot != null,
             Publish, () => !receiver.Stopped, desktop.ExitForUpdate);
+        if (allowUsage) usage = new UsageStats(Path.GetDirectoryName(directory), Publish);
         FormClosing += (s,e) => {
             Rectangle regular = mini || fullscreen ? restoreBounds : WindowState == FormWindowState.Normal ? Bounds : !normalBounds.IsEmpty ? normalBounds : RestoreBounds;
             if (!desktop.Closing(e, regular)) return;
             closing = true;
+            if (usage != null) usage.Dispose();
             updates.Dispose(); receiver.Dispose(); phone.Dispose(); dlna.Dispose(); library.Dispose(); desktop.Dispose();
         };
     }
@@ -171,13 +175,17 @@ internal sealed class AirView : Form
             dlna.Attach(browser);
             browser.NewWindowRequested += (s, request) => request.Handled = true;
             browser.NavigationStarting += (s, request) => request.Cancel = !IsApp(request.Uri);
-            browser.FrameNavigationStarting += (s, request) => request.Cancel = !IsApp(request.Uri);
+            browser.FrameNavigationStarting += (s, request) => request.Cancel = true;
             browser.DownloadStarting += (s, request) => request.Cancel = true;
             browser.WebMessageReceived += (s, message) =>
             {
                 // Run file pickers and confirmations outside WebView2's callback.
-                if (!closing && IsApp(message.Source) && message.WebMessageAsJson.StartsWith("\""))
+                if (closing || !IsApp(message.Source) || !IsApp(browser.Source)) return;
+                string json = message.WebMessageAsJson;
+                if (json.StartsWith("\"", StringComparison.Ordinal))
                     BeginInvoke(new Action<string>(HandleCommand),message.TryGetWebMessageAsString());
+                else if (usage != null && json.StartsWith("{", StringComparison.Ordinal))
+                    BeginInvoke(new Action<string>(HandleCommand),json);
             };
             browser.NavigationCompleted += PageReady;
             browser.Navigate("https://" + Host + "/index.html" + route);
@@ -189,7 +197,8 @@ internal sealed class AirView : Form
     {
         Uri address;
         return Uri.TryCreate(text, UriKind.Absolute, out address) && address.Scheme == "https" &&
-            address.IsDefaultPort && address.Host == Host && address.AbsolutePath == "/index.html";
+            address.IsDefaultPort && address.Host == Host && address.UserInfo.Length == 0 &&
+            address.AbsolutePath == "/index.html" && address.Query.Length == 0;
     }
 
     async void PageReady(object sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -230,6 +239,10 @@ internal sealed class AirView : Form
     void HandleCommand(string command)
     {
         if (closing) return;
+        if (command.StartsWith("{", StringComparison.Ordinal)) {
+            if (usage != null && IsApp(view.CoreWebView2.Source)) usage.Handle(command);
+            return;
+        }
         if (command.StartsWith("update:", StringComparison.Ordinal)) {
             updates.Handle(command.Substring(7));
             // A mounted React app asking for its initial state confirms more than

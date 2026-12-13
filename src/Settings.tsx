@@ -5,6 +5,7 @@ import { appInfo } from './media'
 import { send } from './native'
 import { canProcessAudio, useSoundOutputs } from './DeckPlayer'
 import { UpdatePanel } from './Update'
+import { usageScope, useUsage } from './Usage'
 import './settings.css'
 
 const categories = ['常规', '投屏与隐私', '画面', '声音与字幕', '自动化', '快捷键', '关于']
@@ -125,6 +126,7 @@ function About() {
 
 export default function Settings() {
   const { prefs, setPref, open, notify, deck } = useApp()
+  const usage = useUsage()
   const { preview, active, busy } = useAirPlayStatus()
   const nextStart = preview ? undefined : '下次开启 AirPlay 接收时生效'
   const [category, setCategory] = useState(categories[0])
@@ -204,6 +206,9 @@ export default function Settings() {
           {toggle('discovery', '在局域网内可被发现', true)}
           {toggle('private', '无痕观看', false, '不记录新的观看历史和播放进度')}
           {toggle('hideNotifications', '镜像前提醒开启专注模式', true, '减少手机通知出现在电脑屏幕上的机会')}
+          {usage && <Field title="匿名使用统计" hint={`${usageScope}关闭后停止发送，并清除本地随机标识。`}>
+            <Toggle label="匿名使用统计" checked={usage.choice === 'enabled'} onChange={usage.setEnabled} />
+          </Field>}
         </Group>
       </>}
       {category === '画面' && <>

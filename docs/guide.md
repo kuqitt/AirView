@@ -2,7 +2,7 @@
 
 [官网下载](https://airview.cooskin.cc/) · [GitHub 发布页与对应源码](https://github.com/kuqitt/AirView/releases/latest) · [隐私与数据](privacy.md) · [许可说明](license.md)
 
-适用于 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。免安装包内的 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/` 可离线阅读。
+适用于 AirView 悦投 1.0.1，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
 
 电脑插网线，iPhone 连接同一路由器的主 Wi-Fi，手机不用装配套 App。按你想看的内容选择入口：
 
@@ -15,21 +15,36 @@
 
 ## 下载与安装
 
-1. 下载 `AirView-版本号-Win11-x64.zip`。文件名含 `receiver-sources` 的压缩包供开发者使用，GitHub 自动生成的 Source code 也不含可直接运行的悦投。
-2. 可选：从同一发布页下载 `.zip.sha256`。用 PowerShell 打开下载目录，运行 `Get-FileHash .\AirView-1.0.0-Win11-x64.zip -Algorithm SHA256`，把实际文件名换成所下载的版本。结果应与校验文件第一列一致，字母大小写不限。若不符，请重新下载。
-3. 右键 ZIP →「全部解压」，选择当前用户有写入权限的文件夹。不要在压缩包里运行，也不要只取出 EXE。Windows 11 通常已带 WebView2；启动提示缺失时可安装微软的 [Evergreen WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.0.1-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Setup-x64.exe) 下载 `AirView-1.0.1-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
+
+1. 如需校验，下载同名的 `AirView-1.0.1-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.0.1-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.0.1-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
+2. 双击安装程序。默认只为当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\AirView`。也可选其他可写的独立本地目录，路径可含中文和空格，例如 `D:\影音工具\AirView 悦投`。
+3. 在「设置快捷方式」页，桌面和开始菜单默认都勾选，可以分别取消。完成时可以选择立即运行。若两项都取消，请从安装目录打开 `AirView.exe`。
+
+首次安装请选择空文件夹。已有安装版时，重新运行同版本安装包可以在原位置修复或更改快捷方式。需要更换安装目录时，先[卸载原副本](#迁移与卸载)，再选择新目录安装。
+
+<p align="center">
+  <img src="images/wizard-welcome.png" width="48%" alt="悦投中文安装向导欢迎页">
+  <img src="images/wizard-shortcuts.png" width="48%" alt="桌面和开始菜单快捷方式可分别勾选">
+</p>
+
+**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.0.1-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.0.1/AirView-1.0.1-Win11-x64.zip.sha256)。
+
+文件名含 `receiver-sources` 的压缩包和 GitHub 自动生成的 `Source code` 供开发者使用。Windows 11 通常已带 WebView2；启动提示缺失时可安装微软的 [Evergreen WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 ## 在线更新
 
-从 0.3.1 起，点击窗口左下角的版本号，或打开「设置 → 关于 → 在线更新」。默认在启动时检查一次，也可关闭自动检查，随时手动检查。发现新版后先查看版本说明和下载大小，再点「下载更新」。下载中可以取消或切换页面，下载后需点「重启安装」并确认。请先完成正在进行的传片、播放和投屏。
+点击窗口左下角的版本号，或打开「设置 → 关于 → 在线更新」。默认在启动时检查一次，也可关闭自动检查，随时手动检查。发现新版后先查看版本说明和下载大小，再点「下载更新」。下载中可以取消或切换页面，下载后需点「重启安装」并确认。请先完成正在进行的传片、播放和投屏。
 
-公开版从 GitHub Releases 获取更新，无需 GitHub 账号或命令行工具。若无法访问，可在「更改来源」填入受信任的 HTTPS 清单地址，例如 `https://airview.cooskin.cc/download/latest.json`。镜像需把完整的 `latest.json` 和对应版本 ZIP 放在同一目录。选择「恢复默认」可切回 GitHub。签名用于悦投程序内验证更新，和 Windows 验证软件发布者所用的证书是两回事。
+安装版和免安装版都从 GitHub Releases 获取更新清单和 ZIP，无需登录 GitHub，也不用重新运行安装程序。若无法访问，可在「更改来源」填入受信任的 HTTPS 清单地址，例如 `https://airview.cooskin.cc/download/latest.json`。镜像需把完整的 `latest.json` 和对应版本 ZIP 放在同一目录。选择「恢复默认」可切回 GitHub。
 
-更新前校验悦投的发布签名、版本号、文件大小和 SHA-256。安装器在当前目录准备新版，替换程序文件后重新启动；如果文件被占用或新版在启动时退出，会尝试恢复原版。若原来开启了 AirPlay，重启后会重新开启接收。影音库、已配对设备及用户偏好不在替换范围内。安装目录需可写，首次从 0.3.0 或更早版本升级时请先完整解压新版，旧版没有在线更新入口。
+悦投会验证更新清单的签名、版本号和 ZIP 的大小与 SHA-256。这项签名供应用内更新使用，与 Windows 对 EXE 发布者的验证不同。更新工具在当前可写目录准备新版，替换程序文件后重新启动；如果文件被占用或新版在启动时退出，会尝试恢复原版。若原来开启了 AirPlay，重启后会重新开启接收。影音库、已配对设备及用户偏好不在替换范围内。
 
 ## 第一次投屏
 
-1. 完整解压免安装包，双击 `AirView.exe`。在项目目录中则打开 `dist/AirView.exe`。保留旁边的 `receiver` 文件夹、DLL 和界面资源。需要 Windows 11 自带的 Microsoft Edge WebView2 运行时。
+首页的「参与匿名使用统计吗？」默认关闭，点「不参与」或跳过即可继续。点「开启」后才会发送随机标识、版本号与运行状态。可随时在「设置 → 投屏与隐私 → 访问与隐私」关闭「匿名使用统计」，清除本地随机标识。此选项独立于在线更新。详见[匿名使用统计](privacy.md#匿名使用统计)。
+
+1. 从开始菜单或桌面快捷方式打开「AirView 悦投」。免安装版运行解压目录中的 `AirView.exe`。
 2. 首页点「开始投屏」，或在「无线投屏 → iPhone / iPad」点「开启接收」。等待电脑显示「等待设备连接」。也可运行 `AirView.exe --receive` 直接开启接收。
 3. 首次接收或从旧版升级时，Windows 可能会询问是否允许「AirView 悦投」访问网络。在家中网络上确认允许。如果投屏页提示防火墙阻止连接，可点「允许家庭网络」，在 Windows 管理员授权窗口中确认。回到手机，重新打开镜像列表。
 4. iPhone 连接同一路由器的主 Wi-Fi，从右上角下拉控制中心，点两个重叠矩形的「屏幕镜像」，选「AirView 客厅」或你设置的设备名。在手机上输入电脑显示的四位验证码。
@@ -52,7 +67,7 @@
 ## 连接问题
 
 - **找不到电脑**：检查手机与电脑处于同一家庭局域网，未使用访客 Wi-Fi、设备隔离或拦截组播的 VPN。点投屏页的「找不到设备」检查 AirPlay、局域网可见性和防火墙。更换网卡或网络后点「重新开启」。
-- **能看到设备但连不上**：悦投只有在你点击对应服务的「允许家庭网络」且通过 Windows 授权后才配置规则。规则限定在当前程序路径、物理网卡、网络配置和家庭 IPv4 子网，不关闭防火墙或修改网络类型。换目录解压后可能需要重新授权。Windows 应用显示名为「AirView 悦投」，手机列表里的接收名称默认是「AirView 客厅」，可在设置中修改。
+- **能看到设备但连不上**：悦投只有在你点击对应服务的「允许家庭网络」且通过 Windows 授权后才配置规则。规则限定在当前程序路径、物理网卡、网络配置和家庭 IPv4 子网，不关闭防火墙或修改网络类型。更换程序目录后可能需要重新授权。Windows 应用显示名为「AirView 悦投」，手机列表里的接收名称默认是「AirView 客厅」，可在设置中修改。
 - **各入口的端口**：AirPlay 由 `receiver/AirView 悦投.exe` 接收，使用 UDP 5353、TCP 7100–7101 和 UDP 7100–7102。主程序 `AirView.exe` 按需开启 DLNA（UDP 1900、TCP 7191）或手机网页（TCP 7190）。`--receive` 只启动 AirPlay 接收。
 - **接收端口被占用**：保留一个悦投接收窗口，停止其他占用相同端口的程序。首次启动会建立媒体插件缓存，可能需要等待几秒。
 - **相册画面也有问题**：在「设置 → 画面」关闭 GPU 硬件解码，停止并重新开启接收。声音问题先检查 Windows 音量混合器与默认输出设备。接收页的音画标记代表已收到对应媒体数据，不代表显示器和音箱一定已正常输出。
@@ -64,13 +79,14 @@
 
 影音库目录、文件路径和窗口位置保存在 `%LOCALAPPDATA%\AirView\Library`。播放器历史、播放清单、收藏和偏好保存在当前用户的 WebView2 本地数据中。无痕播放不删除之前的记录、已下载的文件或外部浏览器历史。开机启动和托盘常驻可在设置中选择。
 
-实际使用请运行 `AirView.exe`。直接打开 `index.html` 是带示例内容的浏览器设计预览，不能接收手机连接。V3.0 是设计目标；压缩包的 `design/index.html` 收录 52 个预览状态，不等于各项硬件与第三方 App 已通过验收。
+实际使用请运行 `AirView.exe`。直接打开 `index.html` 是带示例内容的浏览器设计预览，不能接收手机连接。V3.0 是设计目标；程序目录的 `design/index.html` 收录 52 个预览状态，不等于各项硬件与第三方 App 已通过验收。
 
 ## 迁移与卸载
 
-- 手动升级时，先从托盘退出悦投，再将新包完整解压到新文件夹。使用同一 Windows 账户时原设置保存在用户目录中。若启用了开机启动，请在新目录启动后重新设置；若之前允许了特定路径的网络访问，换目录后可能需要重新授权。
-- 卸载时，先在悦投设置里取消开机启动，从托盘退出，再删除程序目录。如需移除手动配置过的规则，打开「高级安全 Windows Defender 防火墙 → 入站规则」，核对程序路径后只移除对应的悦投规则。
-- 要清空资料，可在完全退出后删除 `%LOCALAPPDATA%\AirView`。这会一并清除配对、索引和偏好。接收的文件另存在「视频 → AirView」里，请按需保留或移走。不要把接收器身份文件发给其他人。
+- **从免安装版或内测版迁移**：先在旧版关闭开机启动，从托盘退出，再按上方步骤安装，或将新版 ZIP 完整解压到另一个文件夹。同一 Windows 用户的资料保存在程序目录之外。确认新版运行正常后再移除旧副本。如需开机启动，在新版重新开启。换路径后可能要重新允许访问家庭网络。0.3.0 和更早的版本没有在线更新入口。
+- **卸载安装版**：从托盘退出悦投，打开 Windows「设置 → 应用 → 已安装的应用」，找到「AirView 悦投」，点右侧「… → 卸载」。卸载会保留个人设置和影片。若设置过开机启动，只移除指向这份安装副本的悦投启动项。
+- **移除免安装版**：先在悦投设置里取消这份副本的开机启动，从托盘退出后删除解压目录。之前若手动配置过防火墙规则，可在「高级安全 Windows Defender 防火墙 → 入站规则」核对程序路径，只移除对应的悦投规则。
+- **另行清空个人资料**：确认所有悦投副本均已退出且不再需要配对、索引和偏好后，再删除 `%LOCALAPPDATA%\AirView`。这会影响同一用户的所有副本。接收的影片另存在「视频 → AirView」里，请按需保留或移走。不要把接收器身份文件发给其他人。
 
 遇到问题时请参看[使用排障](troubleshooting.md)。反馈前请隐藏配对码、设备名称、地址、账号和文件路径。
 

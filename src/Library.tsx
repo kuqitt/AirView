@@ -3,6 +3,7 @@ import {clock, media} from './media'
 import {Button, Icon, IconButton, Poster, Section, Tabs, useApp} from './ui'
 import {useAirPlayStatus} from './AirPlayStatus'
 import {DeskShelf} from './DeskLibrary'
+import {UsagePrompt} from './Usage'
 import './library.css'
 
 const actions = [
@@ -44,6 +45,7 @@ export function Home(){
       </div>
     </section>
     <QuickActions/>
+    <UsagePrompt/>
     {deck?<DeskShelf/>:<><Section title={recent.length?'继续观看':'影音库'}><button className="more-link row" onClick={()=>go(recent.length?'history':'library')}>查看全部<Icon name="chevron_right" size={16}/></button></Section>
     <div className="shelf">{(recent.length?recent:media.map(m=>m.id)).slice(0,4).map(id=><Video key={id} id={id}/>)}</div></>}
   </div>

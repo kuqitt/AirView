@@ -12,6 +12,7 @@ import {DeckPlayer} from './DeckPlayer'
 import {PhoneProvider} from './PhoneHub'
 import {DlnaProvider} from './Dlna'
 import {UpdateProvider} from './Update'
+import {UsageProvider} from './Usage'
 
 export {bridge}
 const defaults:Record<string,Value>={theme:'dark',name:'AirView 客厅',airplay:true,dlna:true,androidCast:true,discovery:true,
@@ -165,9 +166,9 @@ function App(){
       go(beforePlayer.current,false)
     },paused,pause:()=>{if(position>=media[current].length)seek(0);setPaused(!paused)},position,seek,progress,episodes}}>
     <div className={`app ${isLight?'light':''}`}>
-      {deck?<UpdateProvider><PhoneProvider><DlnaProvider>
+      {deck?<UsageProvider><UpdateProvider><PhoneProvider><DlnaProvider>
         {page==='player'?<DeckPlayer/>:<Shell/>}{dialogs}
-      </DlnaProvider></PhoneProvider></UpdateProvider>:<>{page==='player'?<Player/>:page==='phone'?<Remote/>:<Shell/>}{dialogs}</>}
+      </DlnaProvider></PhoneProvider></UpdateProvider></UsageProvider>:<>{page==='player'?<Player/>:page==='phone'?<Remote/>:<Shell/>}{dialogs}</>}
     </div>
   </UI.Provider>
 }

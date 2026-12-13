@@ -1,0 +1,7 @@
+AirView 悦投  ·  非商业使用许可
+
+个人在家投屏、传片和播放影片，可以免费使用悦投。悦投自有部分适用 PolyForm Noncommercial 1.0.0。未经另行许可，不得将这些部分用于商业目的。
+
+独立的 UxPlay 接收器、第三方库、图标等各自遵循原许可；下方的非商业限制不适用于这些组件。安装后可在 design\LICENSE 和 design\THIRD_PARTY.md 查看详情，接收器源码及补丁位于 receiver\source。媒体运行库对应源码见同版本 GitHub Releases 的 receiver-sources 附件。
+
+以上是阅读提示，具体条款及适用范围请见下方原文。

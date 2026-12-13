@@ -1,6 +1,6 @@
 # AirView 悦投视觉素材
 
-桌面界面、手机遥控页复用本地位图，Windows 应用图标使用 ICO。图形来自生成原画或公开发布的 PNG，未使用 SVG、图标字体或代码绘制图标。下文的 `public/` 指源码目录；在 Windows 便携包中，`art/`、`icons/` 和 `lucide/` 均与 `AirView.exe` 同级。
+桌面界面、手机遥控页、安装向导复用本地位图，Windows 应用和安装程序使用 ICO。图形来自生成原画或公开发布的 PNG，未使用 SVG、图标字体或代码绘制图标。下文的 `public/` 指源码目录；安装或解压后，`art/`、`icons/` 和 `lucide/` 均与 `AirView.exe` 同级。
 
 ## 品牌与场景
 
@@ -14,7 +14,7 @@
 | [cast-device.png](public/art/cast-device.png) | 1536 × 1024 | 双屏展示海面日落与帆船，用于「无线投屏」的设备示意。 |
 | [cinema.png](public/art/cinema.png) | 1448 × 1086 | 科幻、旅行、动画、自然等 12 张封面，4 列 × 3 行。按影片编号取图，供影音库、传输列表和遥控器复用。 |
 | [orbit.png](public/art/orbit.png) | 1672 × 941 | 宇航员面罩映出地球晨光，用于《星际远航》详情和横屏播放预览。 |
-| [portrait.png](public/art/portrait.png) | 941 × 1672 | 暮色雪山、湖面与红色皮划艇，展示手机竖屏镜像效果。 |
+| [portrait.png](public/art/portrait.png) | 941 × 1672 | 暮色雪山、湖面与红色皮划艇，展示手机竖屏镜像效果，也用于安装向导的欢迎页与完成页。 |
 
 [AirView.ico](public/art/AirView.ico) 由 `airview.png` 缩放并封装，包含 16、20、24、32、40、48、64、96、128、256 像素的方形图层，用于 Windows 应用和页面图标。
 

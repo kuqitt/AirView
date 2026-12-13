@@ -16,6 +16,11 @@
 .hero-buttons .soft:hover { background:#ffffff26; }
 .quick,.shelf { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; }
 .quick { margin:22px 0 0; }
+.usage-prompt { margin-top:20px; padding:14px 18px; gap:14px; border-radius:10px; }
+.usage-prompt>.ico { align-self:flex-start; margin-top:1px; opacity:.8; }
+.usage-prompt h3 { font-size:15px; }
+.usage-prompt p { margin-top:4px; font-size:13px; line-height:1.6; }
+.usage-prompt .btn { min-width:78px; height:35px; }
 .shortcut { display:flex; align-items:center; justify-content:flex-start; text-align:left; background:var(--panel); box-shadow:inset 0 0 0 1px var(--line); gap:1.15cqw; height:clamp(86px,8.9cqw,116px); border-radius:8px; padding:0 1.6cqw; }
 .shortcut:hover { background:var(--raised); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 17%,transparent); }
 .shortcut:hover .art-action {transform:translateY(-2px)}
@@ -70,6 +75,8 @@
 }
 @container (max-width:760px) {
  .hero { height:225px; } .hero-copy {padding:0 3.5%;} .hero-copy h1 {margin:5px 0;}
+ .usage-prompt { margin-top:14px; padding:12px 14px; gap:10px; }
+ .usage-prompt>.row { flex-direction:column; gap:8px; }
  .hero-buttons .btn {padding:0 12px;}
  .receiver-name {font-size:13px;}
 }
