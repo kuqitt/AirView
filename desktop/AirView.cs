@@ -36,6 +36,8 @@ internal sealed class AirView : Form
 
     readonly WebView2 view = new WebView2();
     readonly AirPlayReceiver receiver;
+    readonly AndroidReceiver android;
+    readonly UsbMirror usb;
     readonly MediaLibrary library;
     readonly DesktopOptions desktop;
     readonly PhoneHub phone;
@@ -59,6 +61,10 @@ internal sealed class AirView : Form
             return args[1] == AirPlayReceiver.HomeAddress() ? LanFirewall.Configure(args[1], args.Length == 3 ? args[2] : "airplay") : 2;
         bool capture = args.Length >= 2 && args[0] == "--screenshot";
         if (capture && !Path.IsPathRooted(args[1])) return 2;
+        // The inbox csc targets legacy Framework defaults. Opt into the OS
+        // TLS policy before the first HTTPS request (updates and USB tools).
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
         Application.EnableVisualStyles();
         System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.SystemDefault;
         Application.SetCompatibleTextRenderingDefault(false);
@@ -74,6 +80,8 @@ internal sealed class AirView : Form
         route = hash;
         receiveOnLaunch = receive;
         receiver = new AirPlayReceiver(this, Publish);
+        usb = new UsbMirror(this, Publish);
+        android = new AndroidReceiver(this, Publish, receiver.AndroidPlaying, () => receiver.Connected || usb.Active);
         Text = ProductTitle;
         FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.None;
@@ -104,7 +112,7 @@ internal sealed class AirView : Form
             if (!desktop.Closing(e, regular)) return;
             closing = true;
             if (usage != null) usage.Dispose();
-            updates.Dispose(); receiver.Dispose(); phone.Dispose(); dlna.Dispose(); library.Dispose(); desktop.Dispose();
+            updates.Dispose(); android.Dispose(); usb.Dispose(); receiver.Dispose(); phone.Dispose(); dlna.Dispose(); library.Dispose(); desktop.Dispose();
         };
     }
 
@@ -264,6 +272,8 @@ internal sealed class AirView : Form
         if (command.StartsWith("library:", StringComparison.Ordinal)) { library.Handle(command.Substring(8)); return; }
         if (command.StartsWith("phone:", StringComparison.Ordinal)) { phone.Handle(command.Substring(6)); return; }
         if (command.StartsWith("dlna:", StringComparison.Ordinal)) { dlna.Handle(command.Substring(5)); return; }
+        if (command.StartsWith("android:", StringComparison.Ordinal)) { if (shot == null) android.Handle(command.Substring(8)); return; }
+        if (command.StartsWith("usb:", StringComparison.Ordinal)) { if (shot == null) usb.Handle(command.Substring(4)); return; }
         if (command.StartsWith("system:", StringComparison.Ordinal)) { desktop.Handle(command.Substring(7)); return; }
         if (command.StartsWith("lan:", StringComparison.Ordinal)) { desktop.Allow(command.Substring(4)); return; }
         if (command == "playing" || command == "resting") {receiver.DesktopPlaying(command == "playing");return;}

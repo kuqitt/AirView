@@ -1,16 +1,16 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { send, useNative } from './native'
 import { webUrl } from './deck'
-import { Button, Icon, useApp } from './ui'
+import { AllowLan, Button, Icon, useApp } from './ui'
 import './dlna.css'
 
 type Source = { id: string; title: string; peer: string }
 type Offer = Source & { host: string }
 type Status = {
-  kind: 'state'; active: boolean; name: string; address: string; message: string
+  kind: 'state'; active: boolean; name: string; address: string; message: string; recentSearch?:boolean
   current: (Source & { opened: boolean }) | null; pending: Offer | null
 }
-type Event = Status | { kind: 'play'; id: string; title: string; url: string; position: number }
+type Event = Status | { kind: 'announce' } | { kind: 'play'; id: string; title: string; url: string; position: number }
   | { kind: 'command'; id: string; action: 'pause' | 'resume' | 'stop' | 'seek' | 'volume'; value: number }
 const idle: Status = { kind: 'state', active: false, name: '', address: '', message: '', current: null, pending: null }
 const Dlna = createContext(idle)
@@ -45,7 +45,7 @@ function Confirm({ offer }: { offer: Offer }) {
 }
 
 export function DlnaProvider({ children }: { children: ReactNode }) {
-  const { deck, prefs, setPref } = useApp()
+  const { deck, prefs, setPref, notify } = useApp()
   const [state, update] = useState(idle)
   const session = useRef<{ id: string; url: string; seek: number | null; pause: boolean } | null>(null)
   const cancelled = useRef('')
@@ -57,7 +57,9 @@ export function DlnaProvider({ children }: { children: ReactNode }) {
 
   useNative<Event>('dlna', value => {
     if (!deck) return
-    if (value.kind === 'state') {
+    if (value.kind === 'announce') {
+      notify('已重新广播，请刷新手机的 TV 设备列表。')
+    } else if (value.kind === 'state') {
       if (session.current && session.current.id !== value.current?.id) session.current = null
       update(value)
     } else if (value.kind === 'play') {
@@ -127,7 +129,13 @@ export function DlnaProvider({ children }: { children: ReactNode }) {
 
 export function DlnaPanel() {
   const { prefs, deck, open } = useApp()
-  const { active, pending, name, current, message, address } = useDlna()
+  const { active, pending, name, current, message, address, recentSearch } = useDlna()
+  const [cooldown, setCooldown] = useState(false)
+  useEffect(()=>{
+    if (!cooldown) return
+    const timeout = window.setTimeout(()=>setCooldown(false),3200)
+    return ()=>clearTimeout(timeout)
+  },[cooldown])
   const enabled = prefs.discovery !== false && prefs.dlna !== false
   const failed = current?.opened && deck?.failed
   const label = !enabled ? '接收已关闭' : !active ? (message ? '接收失败' : '接收未启动')
@@ -135,8 +143,8 @@ export function DlnaPanel() {
       : !current.opened ? '等待手机开始播放' : deck?.paused ? '投放已暂停' : '正在投放'
   const icon = failed || message ? 'error_outline' : pending ? 'shield' : current ? 'cast_connected' : active ? 'radio' : 'cast'
   const detail = !enabled ? '请在连接诊断中开启局域网可见性和 DLNA 视频投放。'
-    : message || (failed ? '请尝试其他片源，或在 iPhone 控制中心使用「屏幕镜像」。'
-      : current ? current.title : active ? '手机找不到电脑时，请允许悦投访问家庭网络。' : '兼容 DLNA 的视频 App 可以发现这台电脑。')
+    : message || (failed ? '片源不兼容或访问受限，可尝试手机镜像或其他片源。'
+      : current ? current.title : active ? recentSearch ? '最近 30 秒已响应局域网设备搜索。' : '还未收到新的设备搜索请求。' : '兼容 DLNA 的视频 App 可以发现这台电脑。')
   return <section className="avcast-session avcast-live dlna-session" aria-label="DLNA 视频投放">
     <div className="avcast-status grow" role="status" aria-atomic="true">
       <div className="row">
@@ -151,7 +159,8 @@ export function DlnaPanel() {
       {active ? <>
         <Button icon="stop" onClick={() => send('dlna', { action: 'stop' })}>停止接收</Button>
         {current ? <Button icon="link_off" onClick={() => send('dlna', { action: 'disconnect', id: current.id })}>结束投放</Button>
-          : <Button icon="shield-check" onClick={() => send('lan', { action: 'dlna' })}>允许家庭网络</Button>}
+          : <><Button icon="refresh" disabled={cooldown} onClick={()=>{setCooldown(true);send('dlna',{action:'announce'})}}>重新广播</Button>
+            <AllowLan service="dlna"/></>}
       </> : !enabled ? <Button kind="primary" icon="settings" onClick={() => open('diagnostics')}>设置接收</Button>
         : <Button icon={message ? 'refresh' : 'cast'} kind="primary" onClick={() => send('dlna', { action: 'start', name: String(prefs.name) })}>{message ? '重试' : '开启接收'}</Button>}
     </div>

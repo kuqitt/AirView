@@ -19,6 +19,7 @@ internal sealed class AirPlayReceiver : IDisposable
     internal sealed class Request
     {
         public string action { get; set; }
+        public string id { get; set; }
         public string name { get; set; }
         public string policy { get; set; }
         public bool software { get; set; }
@@ -62,6 +63,7 @@ internal sealed class AirPlayReceiver : IDisposable
 
     internal bool Starting { get { return state == "starting" || firewall == "checking"; } }
     internal bool Stopped { get { return process == null && restart == null; } }
+    internal bool Connected { get { return state == "connecting" || state == "streaming"; } }
 
     static bool PrivateIPv4(IPAddress ip)
     {
@@ -120,12 +122,13 @@ internal sealed class AirPlayReceiver : IDisposable
         }
     }
 
-    bool desktopPlaying;
+    bool desktopPlaying, androidPlaying;
     internal void DesktopPlaying(bool value) { desktopPlaying=value; UpdateSleep(); }
+    internal void AndroidPlaying(bool value) { androidPlaying=value; UpdateSleep(); }
 
     void UpdateSleep()
     {
-        bool inhibit = desktopPlaying || (preventSleep && state == "streaming");
+        bool inhibit = desktopPlaying || androidPlaying || (preventSleep && state == "streaming");
         if (inhibit != sleepInhibited) {
             SetThreadExecutionState(inhibit ? 0x80000003u : 0x80000000u);
             sleepInhibited = inhibit;

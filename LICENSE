@@ -9,6 +9,8 @@ phone applications, updater, documentation, tools and artwork
 to the extent owned by the licensor, with these exceptions:
 
 * The UxPlay-based receiver is distributed under GNU GPL version 3.
+  The standalone Android decoder (desktop/receiver/android.c) and its
+  build script are licensed under GPL-3.0-or-later.
   The licensor's original receiver build files in desktop/receiver/ and
   changes to uxplay.cpp are licensed under GPL-3.0-or-later. Changes to
   UxPlay's LGPL-covered lib/ files are licensed under LGPL-2.1-or-later.

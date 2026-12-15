@@ -2,22 +2,23 @@
 
 [官网下载](https://airview.cooskin.cc/) · [GitHub 发布页与对应源码](https://github.com/kuqitt/AirView/releases/latest) · [隐私与数据](privacy.md) · [许可说明](license.md)
 
-适用于 AirView 悦投 1.1.0，系统要求 Windows 11 x64。悦投桌面端仅授权非商业用途；独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
+适用于 AirView 悦投 1.2.0，电脑需要 Windows 11 x64。悦投主程序仅授权非商业用途。独立接收器和第三方依赖各自保留原许可证。安装版和免安装版的程序目录内均可离线阅读 `design/LICENSE`、`design/THIRD_PARTY.md` 和 `design/docs/`。
 
 电脑插网线，iPhone 连接同一路由器的主 Wi-Fi，手机不用装配套 App。按你想看的内容选择入口：
 
 | 想做什么 | 悦投入口 | 手机能否锁屏 |
 | --- | --- | --- |
 | 同步整个 iPhone 的画面与声音 | 无线投屏 → iPhone / iPad | 镜像会跟随切换 App，锁屏通常会中断 |
+| 同步安卓画面与允许共享的声音 | 无线投屏 → Android → [无线镜像](#安卓无线镜像)或 [USB 有线](usb.md) | 共享时请保持解锁 |
 | 用视频 App 的 TV 按钮看节目 | 无线投屏 → 视频投放 | 取决于 App、片源和传输方式 |
 | 让电脑独立看手机里的视频 | 手机传片 → 开启手机连接 | 等文件传完即可锁屏、离开网络 |
 | 看本地影片或家庭 NAS | 影音库 → 添加目录，或直接打开文件 | 由电脑独立播放 |
 
 ## 下载与安装
 
-**推荐安装版**：从[官网](https://airview.cooskin.cc/download/AirView-1.1.0-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Setup-x64.exe) 下载 `AirView-1.1.0-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
+**推荐安装版**：从[官网](https://cdn.tangsj.com/open/AirView-1.2.0-Setup-x64.exe)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/download/v1.2.0/AirView-1.2.0-Setup-x64.exe) 下载 `AirView-1.2.0-Setup-x64.exe`。只需下载一个安装程序，无需另下 ZIP。
 
-1. 如需校验，下载同名的 `AirView-1.1.0-Setup-x64.exe.sha256`（[官网](https://airview.cooskin.cc/download/AirView-1.1.0-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.1.0-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
+1. 如需校验，下载同名的 `AirView-1.2.0-Setup-x64.exe.sha256`（[官网](https://cdn.tangsj.com/open/AirView-1.2.0-Setup-x64.exe.sha256) · [GitHub](https://github.com/kuqitt/AirView/releases/download/v1.2.0/AirView-1.2.0-Setup-x64.exe.sha256)）。在下载目录打开 PowerShell，运行 `Get-FileHash .\AirView-1.2.0-Setup-x64.exe -Algorithm SHA256`。结果应与校验文件第一列一致，字母大小写不限。若不符，请勿运行，重新下载。
 2. 双击安装程序。默认只为当前 Windows 用户安装到 `%LOCALAPPDATA%\Programs\AirView`。也可选其他可写的独立本地目录，路径可含中文和空格，例如 `D:\影音工具\AirView 悦投`。
 3. 在「设置快捷方式」页，桌面和开始菜单默认都勾选，可以分别取消。完成时可以选择立即运行。若两项都取消，请从安装目录打开 `AirView.exe`。
 
@@ -28,7 +29,7 @@
   <img src="images/wizard-shortcuts.png" width="48%" alt="桌面和开始菜单快捷方式可分别勾选">
 </p>
 
-**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.1.0-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.1.0/AirView-1.1.0-Win11-x64.zip.sha256)。
+**免安装版**：[下载 ZIP](https://github.com/kuqitt/AirView/releases/download/v1.2.0/AirView-1.2.0-Win11-x64.zip) 后，右键选择「全部解压」，放到当前用户可写的独立文件夹，再双击 `AirView.exe`。请保留同目录的 DLL、`receiver` 和界面资源。校验时把上方命令中的文件名换成 `AirView-1.2.0-Win11-x64.zip`，使用 [ZIP 自己的校验值](https://github.com/kuqitt/AirView/releases/download/v1.2.0/AirView-1.2.0-Win11-x64.zip.sha256)。
 
 文件名含 `receiver-sources` 的压缩包和 GitHub 自动生成的 `Source code` 供开发者使用。Windows 11 通常已带 WebView2；启动提示缺失时可安装微软的 [Evergreen WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
@@ -36,7 +37,7 @@
 
 点击窗口左下角的版本号，或打开「设置 → 关于 → 在线更新」。默认在启动时检查一次，也可关闭自动检查，随时手动检查。发现新版后先查看版本说明和下载大小，再点「下载更新」。下载中可以取消或切换页面，下载后需点「重启安装」并确认。请先完成正在进行的传片、播放和投屏。
 
-安装版和免安装版都从 GitHub Releases 获取更新清单和 ZIP，无需登录 GitHub，也不用重新运行安装程序。若无法访问，可在「更改来源」填入受信任的 HTTPS 清单地址，例如 `https://airview.cooskin.cc/download/latest.json`。镜像需把完整的 `latest.json` 和对应版本 ZIP 放在同一目录。选择「恢复默认」可切回 GitHub。
+安装版和免安装版都从 GitHub Releases 获取更新清单和 ZIP，无需登录 GitHub，也不用重新运行安装程序。若无法访问，可在「更改来源」填入受信任的 HTTPS 清单地址，例如 `https://cdn.tangsj.com/open/latest.json`（备用 `https://airview.cooskin.cc/download/latest.json`）。镜像需把完整的 `latest.json` 和对应版本 ZIP 放在同一目录。选择「恢复默认」可切回 GitHub。
 
 悦投会验证更新清单的签名、版本号和 ZIP 的大小与 SHA-256。这项签名供应用内更新使用，与 Windows 对 EXE 发布者的验证不同。更新工具在当前可写目录准备新版，替换程序文件后重新启动；如果文件被占用或新版在启动时退出，会尝试恢复原版。若原来开启了 AirPlay，重启后会重新开启接收。影音库、已配对设备及用户偏好不在替换范围内。
 
@@ -66,11 +67,22 @@
 
 已配对设备按原来的规则连接，无需删除配对记录。「每次连接时验证」会在连接时要求验证码；「仅允许已配对设备」不接受新设备配对。
 
+## 安卓无线镜像
+
+需要 Android 10 或更新版本。电脑用网线插路由器，手机连它的主 Wi-Fi，两台设备需能在同一网段互访。无需 Windows「无线显示器」、电脑无线网卡或手机 USB 调试。
+
+1. **安装一次**。在手机浏览器[下载正式 APK](https://cdn.tangsj.com/open/AirView-1.2.0-Android.apk)，或在电脑「无线投屏 → Android → 无线镜像」点「获取安卓版」，用手机浏览器扫描 5 分钟有效的安装码。已安装 `0.1.0-test` 的用户需先卸载测试包再安装正式版，重新配对。
+2. **扫码配对**：电脑点「已安装，去配对」或「显示配对码」。打开手机上的悦投，点「扫描配对码」扫新码。配对码每 3 分钟自动刷新。安装码与配对码用途不同，同一时间只显示一种。
+3. **开始镜像**：核对手机上的电脑地址。需要声音时先打开「共享媒体声音」，允许系统要求的录音权限。点「请求连接」，电脑核对手机型号后点「允许本次镜像」，手机再按系统提示共享整个屏幕或指定 App。建议先播放自己拍摄的有声视频。
+4. **结束或再连**：在手机点「停止投屏」，或在电脑点「结束镜像」。下次让电脑显示配对码，在手机点「连接上次的电脑」。每次连接仍需电脑确认和手机系统授权。若更换了设备或网络，重新扫码即可。
+
+当前无线镜像以 1080p、30 帧/秒为上限，按手机比例和编码能力调整。部分 App 禁止共享画面或声音。无线镜像和 AirPlay 使用同一个观影窗口；USB 另用独立窗口，按 `F11` 全屏。没有稳定的 Wi-Fi 时请看 [USB 有线指南](usb.md)。不想装手机 App，又只需要看影片时，可直接[视频投放或扫码传片](#看长片传视频和遥控)。
+
 ## 镜像窗口与智能观影
 
 在视频 App 里点全屏后，iPhone 有时仍会发来竖屏画面，横向影片夹在上下两块黑边之间。悦投在电脑上检查画面边缘和连续变化，尝试找到实际播放区域。让影片播放片刻，等手机上的进度条和按钮收起。若画面方向正确，只是占屏太小，先试「智能适配」。画面本身侧着时再按 `R` 旋转。
 
-在「设置 → 画面 → AirPlay 屏幕镜像」中调整「观影模式」和「镜像画幅」。连接时也可以在「无线投屏 → iPhone / iPad」切换观影模式。
+在「设置 → 画面」中调整「观影模式」和「镜像画幅」。两项设置同时适用于 AirPlay 和安卓无线镜像。连接时也可以在「无线投屏 → iPhone / iPad」切换观影模式。
 
 | 选项 | 适合的场景 | 电脑上的变化 |
 | --- | --- | --- |
@@ -106,20 +118,20 @@
 - **文件夹与 NAS**：可多选文件，或添加本地、映射盘及 `\\NAS\Movies` 这样的共享目录。先用资源管理器登录共享。递归扫描最多 5000 项，点刷新扫描新文件；移除来源只删库内记录，保留原文件。支持播放清单、搜索、继续观看、历史和收藏。格式取决于系统与 WebView2 解码能力。
 - **字幕和音效**：本地文件可自动匹配同目录下同名 `.srt`、`.vtt`、`.zh.srt`、`.zh.vtt` 字幕，也可手动选择（UTF-8 或 GB18030，最多 2 MB）。本地文件可调人声增强、夜间音量均衡和声音延迟。画面预设、倍速、跳片头片尾和快捷键用于悦投播放器。
 - **晚安定时**：支持按分钟、在本集结束时或连续播放两集后触发，集数选项依赖已知时长和列表内容。可选最后 5 分钟渐弱。电脑上可设停止播放、断开投屏、关闭显示器或让电脑休眠；手机端仅能设置停止播放。
-- **安卓**：同样可用 DLNA 和扫码传片。安卓镜像入口打开 Windows「投影到此电脑」，需要 Windows 无线显示器组件、兼容的无线网卡和驱动。仅有网线时优先选前两种。
+- **TV 列表没有电脑**：可在「视频投放」点「重新广播」，再刷新手机 TV 列表。最近 30 秒内响应过设备搜索时，电脑会显示提示。搜索可能来自其他设备，不代表当前 App 一定支持 DLNA。
 
 ## 连接问题
 
 - **找不到电脑**：检查手机与电脑处于同一家庭局域网，未使用访客 Wi-Fi、设备隔离或拦截组播的 VPN。点投屏页的「找不到设备」检查 AirPlay、局域网可见性和防火墙。更换网卡或网络后点「重新开启」。
 - **能看到设备但连不上**：悦投只有在你点击对应服务的「允许家庭网络」且通过 Windows 授权后才配置规则。规则限定在当前程序路径、物理网卡、网络配置和家庭 IPv4 子网，不关闭防火墙或修改网络类型。更换程序目录后可能需要重新授权。Windows 应用显示名为「AirView 悦投」，手机列表里的接收名称默认是「AirView 客厅」，可在设置中修改。
-- **各入口的端口**：AirPlay 由 `receiver/AirView 悦投.exe` 接收，使用 UDP 5353、TCP 7100–7101 和 UDP 7100–7102。主程序 `AirView.exe` 按需开启 DLNA（UDP 1900、TCP 7191）或手机网页（TCP 7190）。`--receive` 只启动 AirPlay 接收。
+- **各入口的端口**：AirPlay 由 `receiver/AirView 悦投.exe` 接收，使用 UDP 5353、TCP 7100–7101 和 UDP 7100–7102。主程序 `AirView.exe` 按需开启 DLNA（UDP 1900、TCP 7191）、手机网页（TCP 7190）或安卓无线镜像（TCP 和 UDP 7106，安装码仅使用 TCP）。`--receive` 只启动 AirPlay 接收。
 - **接收端口被占用**：保留一个悦投接收窗口，停止其他占用相同端口的程序。首次启动会建立媒体插件缓存，可能需要等待几秒。
 - **相册画面也有问题**：在「设置 → 画面」关闭 GPU 硬件解码，停止并重新开启接收。声音问题先检查 Windows 音量混合器与默认输出设备。接收页的音画标记代表已收到对应媒体数据，不代表显示器和音箱一定已正常输出。
 - **验证与改名**：「设置 → 投屏与隐私」可选择首次验证、每次验证或仅限已配对设备。首次使用先选「首次连接时验证」。修改验证方式会停止接收。彻底停止接收后可逐个移除已配对设备。修改设备名称或硬件解码后重新开启接收。
 
 ## 版本范围与数据
 
-桌面接收器向手机声明 1920×1080、最高 60 帧/秒，实际清晰度及帧率由手机和内容决定。验证信息和接收器身份保存在当前用户的 `%LOCALAPPDATA%\AirView\Receiver`，包括设备标识、身份密钥、登记的设备名和公钥、媒体插件缓存。验证码不写入应用日志。默认不录屏或保存音视频。
+AirPlay 接收器向手机声明 1920×1080、最高 60 帧/秒，实际清晰度及帧率由手机和内容决定。验证信息和接收器身份保存在当前用户的 `%LOCALAPPDATA%\AirView\Receiver`，包括设备标识、身份密钥、登记的设备名和公钥、媒体插件缓存。验证码不写入应用日志。安卓无线镜像有独立的[配对记录](privacy.md#数据保存在电脑哪里)。默认不录屏或保存音视频。
 
 影音库目录、文件路径和窗口位置保存在 `%LOCALAPPDATA%\AirView\Library`。播放器历史、播放清单、收藏和偏好保存在当前用户的 WebView2 本地数据中。无痕播放不删除之前的记录、已下载的文件或外部浏览器历史。开机启动和托盘常驻可在设置中选择。
 

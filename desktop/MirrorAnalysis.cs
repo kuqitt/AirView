@@ -8,10 +8,11 @@ internal sealed class MirrorAnalysis
 {
     const int Samples = 224;
     const int StableMs = 500, ShrinkMs = 1800, MovieHoldMs = 12000;
+    const int ReframeMs = 4500;
     readonly int[] rows = new int[Samples], columns = new int[Samples];
     readonly byte[] previous = new byte[Samples * Samples];
     readonly int[] changes = new int[6 * 6];
-    Rectangle canvas, candidate;
+    Rectangle canvas, candidate, movieArea;
     int motionCount;
     long lastFrame, candidateSince, motionSince, lastMotion;
     bool previousValid;
@@ -24,16 +25,24 @@ internal sealed class MirrorAnalysis
     internal void Advance(long milliseconds)
     {
         if (!candidate.IsEmpty && milliseconds >= lastFrame + 200) Stabilize(candidate, milliseconds);
-        if (Region.Width < Region.Height * 1.2 || milliseconds - lastMotion > MovieHoldMs) Movie = false;
+        ExpireMovie(milliseconds);
     }
 
     internal void Reset()
     {
-        Region = canvas = candidate = Rectangle.Empty;
+        Region = canvas = candidate = movieArea = Rectangle.Empty;
         Movie = previousValid = false;
         motionCount = 0;
         lastFrame = candidateSince = motionSince = lastMotion = 0;
         Array.Clear(previous, 0, previous.Length);
+    }
+
+    void ExpireMovie(long now)
+    {
+        // A pause ends the motion signal, not the established composition.
+        // A new canvas, a settled reframe or a return to portrait replaces it.
+        if (Region.Width < Region.Height * 1.2) movieArea = Rectangle.Empty;
+        if (movieArea.IsEmpty || now - lastMotion > MovieHoldMs) Movie = false;
     }
 
     internal void Analyze(IntPtr pixels, int width, int height, int stride, long milliseconds)
@@ -89,6 +98,7 @@ internal sealed class MirrorAnalysis
         // Ignore small isolated islands of light and keep natural portrait content intact.
         if (next.Width * 9 < width || next.Height * 9 < height ||
             (width < height && next.Width < next.Height * 1.15)) next = canvas;
+        if (!movieArea.IsEmpty) next = DuringMovie(next, nx, ny);
         Stabilize(next, milliseconds);
 
         int activeTiles = 0;
@@ -106,8 +116,44 @@ internal sealed class MirrorAnalysis
             ++motionCount;
             lastMotion = milliseconds;
         }
-        if (Region.Width < Region.Height * 1.2 || milliseconds - lastMotion > MovieHoldMs) Movie = false;
-        else if (moving && motionCount >= 3 && milliseconds - motionSince >= StableMs) Movie = true;
+        ExpireMovie(milliseconds);
+        if (!Movie && Region.Width >= Region.Height * 1.2 && moving && motionCount >= 3 && milliseconds - motionSince >= StableMs) {
+            Movie = true;
+            if (movieArea.IsEmpty) movieArea = Region;
+        }
+    }
+
+    // A title on one edge and a seek bar on the other can span the entire
+    // screen. Only treat the bars as picture again if content fills many
+    // scanlines, not just the outermost bright pixels of the phone's controls.
+    static bool BarsFilled(int[] bins, int count, int across, int pixels, int start, int end, int outerStart, int outerEnd)
+    {
+        int outside = 0, active = 0;
+        for (int i = 0; i < count; ++i) {
+            int at = (2 * i + 1) * pixels / (2 * count);
+            // A taller film inside a portrait canvas can still leave large
+            // black bars. Test only the strips the new picture would reveal.
+            if (at < outerStart || at >= outerEnd || (at >= start && at < end)) continue;
+            ++outside;
+            if (bins[i] * 8 >= across) ++active;
+        }
+        return active >= 3 && active * 5 >= outside;
+    }
+
+    Rectangle DuringMovie(Rectangle next, int nx, int ny)
+    {
+        if (Near(Region, next) || Near(movieArea, next)) return Region;
+        // Keep a subtitle margin for this composition even through long pauses
+        // between lines. Bound it relative to the original film, not each line.
+        Rectangle combined = Rectangle.Union(Region, next);
+        if (combined == Region) return next;
+        if (next != canvas && combined.Width == movieArea.Width && combined.Height <= movieArea.Height * 1.25 &&
+            combined.Width >= combined.Height * 1.2) return combined;
+        bool filled = (combined.Height > Region.Height && BarsFilled(rows, ny, nx, canvas.Height,
+                Region.Top, Region.Bottom, combined.Top, combined.Bottom)) ||
+            (combined.Width > Region.Width && BarsFilled(columns, nx, ny, canvas.Width,
+                Region.Left, Region.Right, combined.Left, combined.Right));
+        return filled ? next : Region;
     }
 
     // Detect paired, nearly symmetric bars. Sparse bright rows are significant:
@@ -146,7 +192,7 @@ internal sealed class MirrorAnalysis
         // Immediately protect a newly appeared caption. Larger changes (e.g. a
         // player overlay) need to settle first. Shrink a settled crop more slowly.
         Rectangle combined = Rectangle.Union(Region, next);
-        if (Region != canvas && combined != Region && combined.Width <= Region.Width * 1.18 &&
+        if (Region != canvas && next != canvas && combined != Region && combined.Width <= Region.Width * 1.18 &&
             combined.Height <= Region.Height * 1.25) {
             Region = combined;
             candidate = Rectangle.Empty;
@@ -159,8 +205,10 @@ internal sealed class MirrorAnalysis
         }
         candidate = Rectangle.Union(candidate, next);
         int wait = Region != canvas && Region.Contains(candidate) ? ShrinkMs : StableMs;
+        if (!movieArea.IsEmpty && candidate.Width >= candidate.Height * 1.2) wait = ReframeMs;
         if (now - candidateSince >= wait) {
             Region = candidate;
+            if (!movieArea.IsEmpty) movieArea = Region;
             candidate = Rectangle.Empty;
         }
     }

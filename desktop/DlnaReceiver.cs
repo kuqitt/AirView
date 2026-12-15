@@ -173,7 +173,8 @@ internal sealed class DlnaReceiver : IDisposable
     UdpClient ssdp;
     string address = "", name = "", description, origin, message = "";
     byte[] local, mask;
-    DateTime nextAlive;
+    DateTime nextAlive, lastSearch, lastRefresh;
+    bool recentSearch;
     Media pending, current;
     int volume = 60, lastAudible = 60;
     bool muted, disposed;
@@ -190,7 +191,7 @@ internal sealed class DlnaReceiver : IDisposable
     void Update()
     {
         Emit(new {
-            kind = "state", active = listener != null, name, address, message,
+            kind = "state", active = listener != null, name, address, message, recentSearch,
             current = current == null ? null : new { id = current.Id, peer = current.Peer, title = current.Title, opened = current.Opened },
             pending = pending == null ? null : new { id = pending.Id, peer = pending.Peer, title = pending.Title, host = pending.Host }
         });
@@ -224,6 +225,15 @@ internal sealed class DlnaReceiver : IDisposable
                 case "start": Start(request.name); break;
                 case "stop": Stop(); break;
                 case "sync": break;
+                case "announce":
+                    if (listener == null || DateTime.UtcNow < lastRefresh.AddSeconds(3)) return;
+                    try {
+                        Announce(true);
+                        lastRefresh = DateTime.UtcNow;
+                        nextAlive = lastRefresh.AddSeconds(2);
+                        Emit(new { kind = "announce" });
+                    } catch (SocketException) { NetworkLost(); }
+                    return;
                 case "approve": case "reject":
                     if (pending == null || pending.Id != request.id) return;
                     if (request.action == "approve" && DateTime.UtcNow < pending.Expires) {
@@ -302,6 +312,7 @@ internal sealed class DlnaReceiver : IDisposable
         foreach (var client in clients) client.Close();
         clients.Clear(); subscriptions.Clear();
         pending = null; Release(true);
+        recentSearch = false; lastSearch = lastRefresh = DateTime.MinValue;
         name = address = message = "";
     }
     public void Dispose()
@@ -317,6 +328,7 @@ internal sealed class DlnaReceiver : IDisposable
         lock (gate) {
             if (listener == null) return;
             DateTime now = DateTime.UtcNow;
+            if (recentSearch && now >= lastSearch.AddSeconds(30)) { recentSearch = false; Update(); }
             if (now >= nextAlive) {
                 try { Announce(true); nextAlive = now.AddMinutes(3); }
                 catch (SocketException) { NetworkLost(); return; }
@@ -372,6 +384,8 @@ internal sealed class DlnaReceiver : IDisposable
                     if (!st.Equals("ssdp:all", StringComparison.OrdinalIgnoreCase) && !st.Equals(target, StringComparison.OrdinalIgnoreCase)) continue;
                     Send("HTTP/1.1 200 OK\r\n" + Location + "DATE: " + DateTime.UtcNow.ToString("R") + "\r\nEXT:\r\nST: " + target +
                         "\r\nUSN: " + Usn(target) + "\r\n\r\n", peer);
+                    lastSearch = DateTime.UtcNow;
+                    if (!recentSearch) { recentSearch = true; Update(); }
                 }
             }
         } catch (SocketException) { }

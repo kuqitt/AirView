@@ -28,7 +28,7 @@ internal sealed class MirrorWindow : Form
     long sampled = -1000, evaluated, proposedAt, lastWide, lastMove, lastMovie;
     double aspect, proposed, opacity;
     int volume = 100, dpi = 96;
-    Rectangle portrait, landscape, miniBounds;
+    Rectangle portrait, landscape, miniBounds, beforeMaximize;
     Point lastMouse, anchor;
     FormWindowState previousState;
     internal bool Private { get; private set; }
@@ -157,8 +157,10 @@ internal sealed class MirrorWindow : Form
         bool manual = view.Angle != 0 || Mode == "manual";
         bool canEnter = wide && !blocked && !Mini && !manual &&
             (policy == "landscape" || (policy == "smart" && analysis.Movie));
+        // Pausing a movie and changing orientation are different actions. With
+        // episode hold enabled, loss of motion alone cannot shrink a wide player.
         if (automatic && !manual && ((!wide && now - lastWide >= (hold ? 950 : 500)) || policy == "window" ||
-            (policy == "smart" && !analysis.Movie && now - lastMovie > (hold ? 6000 : 500)))) {
+            (!hold && policy == "smart" && !analysis.Movie && now - lastMovie > 500))) {
             Switch(false, false, true);
         } else if (!Fullscreen && canEnter) Switch(true, false, true);
         else if (resize && !Fullscreen && WindowState == FormWindowState.Normal) Place(Screen.FromControl(this));
@@ -171,7 +173,7 @@ internal sealed class MirrorWindow : Form
         if (Mini) miniBounds = Bounds;
         else {
             restoreMax = WindowState == FormWindowState.Maximized;
-            var bounds = restoreMax ? RestoreBounds : Bounds;
+            var bounds = restoreMax ? (beforeMaximize.IsEmpty ? RestoreBounds : beforeMaximize) : Bounds;
             if (shownWide) landscape = bounds; else portrait = bounds;
         }
     }
@@ -182,6 +184,7 @@ internal sealed class MirrorWindow : Form
         try {
             var area = screen.WorkingArea;
             WindowState = FormWindowState.Normal;
+            beforeMaximize = Rectangle.Empty;
             TopMost = Fullscreen || Mini || pinned;
             Opacity = Mini ? opacity : 1;
             chrome.Arrange(Fullscreen, Mini, dpi);
@@ -200,11 +203,17 @@ internal sealed class MirrorWindow : Form
                 }
                 Bounds = target;
                 shownWide = wide;
-                if (!Mini && restoreMax) WindowState = FormWindowState.Maximized;
+                if (!Mini && restoreMax) MaximizePlayer();
             }
             chrome.Arrange(Fullscreen, Mini, dpi);
             Invalidate();
         } finally { changing = false; }
+    }
+
+    void MaximizePlayer()
+    {
+        beforeMaximize = Bounds;
+        WindowState = FormWindowState.Maximized;
     }
 
     void FoldPlayer(bool fold)
@@ -323,7 +332,12 @@ internal sealed class MirrorWindow : Form
                 return;
             case "minimize": WindowState = FormWindowState.Minimized; return;
             case "maximize":
-                WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                if (WindowState == FormWindowState.Maximized) {
+                    WindowState = FormWindowState.Normal;
+                    // RestoreBounds includes the non-client frame we removed.
+                    if (!beforeMaximize.IsEmpty) Bounds = beforeMaximize;
+                    beforeMaximize = Rectangle.Empty;
+                } else MaximizePlayer();
                 RefreshChrome(); return;
             case "pin":
                 pinned = !pinned; TopMost = pinned || Mini || Fullscreen; RefreshChrome();
@@ -447,6 +461,16 @@ internal sealed class MirrorWindow : Form
     [DllImport("user32")] static extern bool ReleaseCapture();
     [DllImport("user32")] static extern bool PostMessage(IntPtr window, int message, IntPtr wp, IntPtr lp);
     [DllImport("user32")] static extern IntPtr SetCursor(IntPtr cursor);
+    [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("user32")] static extern bool GetClientRect(IntPtr window, out NativeRect bounds);
+    [DllImport("user32")] static extern bool GetUpdateRect(IntPtr window, out NativeRect bounds, bool erase);
+    [DllImport("user32")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32")] static extern IntPtr GetWindowDC(IntPtr window);
+    [DllImport("user32")] static extern IntPtr GetDC(IntPtr window);
+    [DllImport("user32")] static extern int ReleaseDC(IntPtr window, IntPtr dc);
+    [DllImport("user32")] static extern int FillRect(IntPtr dc, ref NativeRect bounds, IntPtr brush);
+    [DllImport("gdi32")] static extern IntPtr GetStockObject(int id);
+    [DllImport("gdi32")] static extern int ExcludeClipRect(IntPtr dc, int left, int top, int right, int bottom);
     [StructLayout(LayoutKind.Sequential)] struct MinMaxInfo { public Point Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack; }
     [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left, Top, Right, Bottom; }
 
@@ -462,13 +486,45 @@ internal sealed class MirrorWindow : Form
     {
         base.OnHandleCreated(e);
         dpi = GetDpiForWindow(Handle);
+        frameSize = Size.Empty;
+        int dark = 1, noBorder = -2; // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+        DwmSetWindowAttribute(Handle, 34, ref noBorder, sizeof(int));
         if (chrome != null) chrome.Arrange(Fullscreen, Mini, dpi);
+    }
+
+    // WM_NCPAINT precedes WM_SIZE: ClientSize may still describe the last
+    // frame. Back the exposed area before Windows displays its default brush.
+    // After first show, respect child clipping and never erase a steady frame.
+    Size frameSize;
+    void PrepareFrame(IntPtr window)
+    {
+        NativeRect client, dirty;
+        if (!GetClientRect(window, out client) || client.Right <= 0 || client.Bottom <= 0 ||
+            (frameSize.Width == client.Right && frameSize.Height == client.Bottom) ||
+            !GetUpdateRect(window, out dirty, false)) return;
+        IntPtr dc = frameSize.IsEmpty ? GetWindowDC(window) : GetDC(window);
+        if (dc == IntPtr.Zero) return;
+        try {
+            // A bounding rectangle for two exposed strips can span the entire
+            // video. Keep its existing pixels until the double-buffered paint.
+            Size previous = !beforeMaximize.IsEmpty && !IsZoomed(window) ? beforeMaximize.Size : frameSize;
+            if (!previous.IsEmpty && dirty.Left == 0 && dirty.Top == 0 &&
+                dirty.Right == client.Right && dirty.Bottom == client.Bottom)
+                ExcludeClipRect(dc, 0, 0, previous.Width, previous.Height);
+            FillRect(dc, ref dirty, GetStockObject(4)); // BLACK_BRUSH
+            frameSize = new Size(client.Right, client.Bottom);
+        } finally { ReleaseDC(window, dc); }
     }
 
     protected override void WndProc(ref Message m)
     {
         switch (m.Msg) {
             case 0x83: m.Result = IntPtr.Zero; return; // WM_NCCALCSIZE
+            case 0x85: // WM_NCPAINT: the entire window is our client area.
+                PrepareFrame(m.HWnd); m.Result = IntPtr.Zero; return;
+            case 0x86: // WM_NCACTIVATE: change activation without painting a native frame.
+                m.LParam = new IntPtr(-1); break;
             case 0x20: // Never hide the cursor for another application.
                 if (cursorHidden && (m.LParam.ToInt64() & 0xffff) == 1) {
                     SetCursor(IntPtr.Zero); m.Result = (IntPtr)1; return;

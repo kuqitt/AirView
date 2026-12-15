@@ -1,0 +1,24 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingLeft="24dp" android:paddingRight="24dp" android:paddingTop="20dp" android:paddingBottom="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:src="@drawable/airview" android:importantForAccessibility="no" />
+            <TextView style="@style/Text" android:layout_marginLeft="8dp" android:text="AirView 悦投" android:textColor="#f6f6f8" android:textSize="20sp" android:textStyle="bold" />
+        </LinearLayout>
+        <ImageView android:id="@+id/devices" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:maxHeight="214dp" android:adjustViewBounds="true" android:layout_marginTop="8dp"
+            android:src="@drawable/devices" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/title" style="@style/Text" android:textColor="#f6f6f8" android:textSize="27sp"
+            android:layout_marginTop="12dp" android:textStyle="bold" android:accessibilityHeading="true" android:accessibilityLiveRegion="polite" />
+        <TextView android:id="@+id/detail" style="@style/Text" android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" />
+        <Button android:id="@+id/primary" style="@style/Action" android:layout_marginTop="22dp" android:backgroundTint="#ff6941" android:textColor="#191012" />
+        <Button android:id="@+id/secondary" style="@style/Action" android:visibility="gone" />
+        <Switch android:id="@+id/audio" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:minHeight="54dp" android:textSize="16sp" android:text="共享媒体声音" android:switchPadding="12dp" />
+        <TextView android:id="@+id/privacy" style="@style/Text" android:textSize="14sp" android:layout_marginTop="6dp"
+            android:text="只采集允许共享的媒体声音，不录麦克风。部分受保护的视频可能黑屏或无声。" />
+        <Button android:id="@+id/forget" style="@style/Action" android:backgroundTint="#101114" android:textColor="#ff9475"
+            android:text="忘记上次的电脑" android:textSize="15sp" android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

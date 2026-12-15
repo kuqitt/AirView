@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:fitsSystemWindows="true">
+    <TextView style="@style/Text" android:padding="20dp" android:text="扫描悦投电脑端的安卓配对码" android:textColor="#f6f6f8" android:textSize="19sp" />
+    <TextureView android:id="@+id/camera" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <Button android:id="@+id/cancel" style="@style/Action" android:layout_margin="18dp" android:text="取消扫码" />
+</LinearLayout>

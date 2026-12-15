@@ -1,0 +1,31 @@
+<resources>
+    <style name="AirView" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101114</item>
+        <item name="android:colorAccent">#ff6941</item>
+        <item name="android:textColorPrimary">#f6f6f8</item>
+        <item name="android:textColorSecondary">#b9bbc5</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Text">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+        <item name="android:textColor">#b9bbc5</item>
+    </style>
+    <style name="Action" parent="android:style/Widget.Material.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:background">@drawable/surface</item>
+        <item name="android:backgroundTint">#292b31</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:textColor">#f6f6f8</item>
+    </style>
+</resources>

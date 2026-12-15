@@ -11,6 +11,7 @@ import {useDeck} from './deck'
 import {DeckPlayer} from './DeckPlayer'
 import {PhoneProvider} from './PhoneHub'
 import {DlnaProvider} from './Dlna'
+import {AndroidProvider} from './Android'
 import {UpdateProvider} from './Update'
 import {UsageProvider} from './Usage'
 
@@ -185,9 +186,9 @@ function App(){
       go(beforePlayer.current,false)
     },paused,pause:()=>{if(position>=media[current].length)seek(0);setPaused(!paused)},position,seek,progress,episodes}}>
     <div className={`app ${isLight?'light':''}`}>
-      {deck?<UsageProvider><UpdateProvider><PhoneProvider><DlnaProvider>
+      {deck?<UsageProvider><UpdateProvider><PhoneProvider><AndroidProvider><DlnaProvider>
         {page==='player'?<DeckPlayer/>:<Shell/>}{dialogs}
-      </DlnaProvider></PhoneProvider></UpdateProvider></UsageProvider>:<>{page==='player'?<Player/>:page==='phone'?<Remote/>:<Shell/>}{dialogs}</>}
+      </DlnaProvider></AndroidProvider></PhoneProvider></UpdateProvider></UsageProvider>:<>{page==='player'?<Player/>:page==='phone'?<Remote/>:<Shell/>}{dialogs}</>}
     </div>
   </UI.Provider>
 }

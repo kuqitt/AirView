@@ -13,6 +13,10 @@ generated-images/
 *.tmp
 *.zip.sha256
 *.exe.sha256
+*.apk
+*.apk.sha256
+*.jks
+*.keystore
 *.exe
 *.dll
 *.userprefs
@@ -29,6 +33,4 @@ __pycache__/
 *.pass
 *.sqlite*
 *.db
-*.jks
-*.keystore
 .env*

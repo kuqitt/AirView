@@ -1,0 +1,8 @@
+dist/
+*.jks
+*.keystore
+*.pass
+*.p12
+*.apk
+*.apk.sha256
+local.properties

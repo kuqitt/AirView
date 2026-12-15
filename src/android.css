@@ -1,0 +1,23 @@
+.android-top, .android-usb-state, .android-device, .android-actions { flex-wrap: wrap; gap: 12px; }
+.android-top { padding: 15px 24px; border-bottom: 1px solid var(--line); }
+.android-top .tabs { background: var(--bg); }
+.android-top h2, .android-usb h2 { font-size: 16px; font-weight: 600; }
+.android-code { display: grid; justify-items: center; gap: 8px; padding: 22px 8px; color: #f8f8fa; }
+.android-panel .avcast-visual:has(.android-code) { min-height: 310px; }
+.android-code img { max-width: 100%; height: auto; margin-bottom: 6px; }
+.android-code span { color: #c0bfc8; font-size: 12px; font-variant-numeric: tabular-nums; }
+.android-state, .android-peer, .android-device bdi { overflow-wrap: anywhere; }
+.android-state strong { font-weight: 600; }
+.android-state p, .android-usb p, .android-meta span, .android-device span { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.android-state p, .android-usb p { margin-top: 6px; }
+.android-usb { padding: 0 24px; }
+.android-usb .avcast-steps { margin-bottom: 24px; gap: 8px; }
+.android-usb-state { padding: 26px 0; }
+.android-usb-state .grow, .android-device bdi { min-width: min(190px,100%); }
+.android-device { padding: 15px 0; border-top: 1px solid var(--line); }
+.android-meta { padding-block: 14px; gap: 10px; user-select: text; }
+.android-meta .grow { min-width: min(160px,100%); }
+@container (max-width: 630px) {
+  .android-panel .avcast-visual > img { width: 235px; }
+  .android-top { padding-inline: 18px; }
+}

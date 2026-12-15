@@ -46,7 +46,7 @@ Name: "zh_CN"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Messages]
 WelcomeLabel1=安装 AirView 悦投
-WelcomeLabel2=在电脑上看手机里的视频。%n%n连接同一个家庭路由器，就能镜像 iPhone 和 iPad 的画面、传送影片，或用手机控制播放。%n%n版本 {#AppVersion}  ·  Windows 11 x64%n%n仅为当前用户安装。接下来可以选择安装位置和快捷方式。
+WelcomeLabel2=在电脑上看手机里的视频。%n%n连接同一个家庭路由器，就能镜像 iPhone、iPad 和安卓手机的画面、传送影片，或用手机控制播放。%n%n版本 {#AppVersion}  ·  Windows 11 x64%n%n仅为当前用户安装。接下来可以选择安装位置和快捷方式。
 WizardSelectDir=选择安装位置
 SelectDirDesc=将悦投安装到这台电脑上的独立文件夹。
 SelectDirLabel3=安装到下方文件夹，或点击“浏览”更改位置。
@@ -55,8 +55,8 @@ WizardSelectTasks=设置快捷方式
 SelectTasksDesc=选择从哪里打开悦投。
 SelectTasksLabel2=你可以勾选一项或多项，也可以稍后从安装文件夹打开 AirView.exe。
 FinishedHeadingLabel=悦投已安装
-FinishedLabel=让手机和电脑连接同一个路由器。打开悦投，点击“开始投屏”，然后在 iPhone 控制中心的“屏幕镜像”里选择电脑上显示的名称。
-FinishedLabelNoIcons=打开悦投，点击“开始投屏”，再从 iPhone 控制中心的“屏幕镜像”里选择电脑上显示的名称。
+FinishedLabel=打开悦投，进入“无线投屏”。iPhone 用户可从控制中心选择“屏幕镜像”。安卓用户请在电脑的 Android 页扫码安装悦投安卓版。
+FinishedLabelNoIcons=打开悦投，进入“无线投屏”。iPhone 用户可从控制中心选择“屏幕镜像”。安卓用户请在电脑的 Android 页扫码安装悦投安卓版。
 
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建快捷方式(&D)"

@@ -2,7 +2,6 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useApp, Icon, Toggle, Button, Range } from './ui'
 import { airPlayNameIssue, MirrorChoice, useAirPlayStatus } from './AirPlayStatus'
 import { appInfo } from './media'
-import { send } from './native'
 import { canProcessAudio, useSoundOutputs } from './DeckPlayer'
 import { UpdatePanel } from './Update'
 import { usageScope, useUsage } from './Usage'
@@ -50,7 +49,7 @@ function MirrorHotkeys() {
     ['调整投屏音量', '滚轮'], ['静音或取消静音', 'M'],
     ['保存截图到「图片\\AirView」', 'Ctrl + S'], ['遮屏，在无线投屏页恢复画面', 'Ctrl + H'],
   ]
-  return <Group title="AirPlay 镜像窗口" icon="airplay">
+  return <Group title="AirPlay 与安卓无线镜像窗口" icon="monitor-smartphone">
     {keys.map(([title, ...combos]) => <Field key={title} title={title}>
       <span className="config-combos">{combos.map(combo => <kbd key={combo}>{combo}</kbd>)}</span>
     </Field>)}
@@ -210,14 +209,11 @@ export default function Settings() {
         <Group title="投屏接收" icon="cast">
           {toggle('airplay', 'AirPlay', true, 'iPhone、iPad 与 Mac 屏幕镜像和音频')}
           {toggle('dlna', 'DLNA 视频投放', true, '接收兼容应用投放的视频')}
-          {preview ? toggle('androidCast', '安卓屏幕镜像', false) :
-            <Field title="安卓屏幕镜像" hint="通过 Windows 无线显示器接收支持 Miracast 的设备">
-              <Button icon="open_in_new" onClick={() => send('system', {action:'android'})}>系统投影设置</Button>
-            </Field>}
+          {toggle('androidCast', '安卓无线镜像', true, '用悦投安卓版扫码，每次共享都需要电脑确认。关闭后仍可使用 USB。')}
           <Field title="局域网连接" hint="手机找不到电脑或连接中断"><Button icon="wifi" onClick={() => open('diagnostics')}>连接诊断</Button></Field>
         </Group>
         <Group title="访问与隐私" icon="shield">
-          {select('pairPolicy', '连接验证', ['首次连接时验证', '每次连接时验证', '仅允许已配对设备'],
+          {select('pairPolicy', preview ? '连接验证' : 'AirPlay 连接验证', ['首次连接时验证', '每次连接时验证', '仅允许已配对设备'],
             preview ? undefined : '更改后会停止当前接收，请到「无线投屏」重新开启')}
           {toggle('discovery', '在局域网内可被发现', true)}
           {toggle('private', '无痕观看', false, '不记录新的观看历史和播放进度')}
@@ -228,7 +224,7 @@ export default function Settings() {
         </Group>
       </>}
       {category === '画面' && <>
-        {!preview && <Group title="AirPlay 屏幕镜像" icon="airplay">
+        {!preview && <Group title="屏幕镜像 · AirPlay 与安卓无线" icon="monitor-smartphone">
           <Field title="观影模式" hint={prefs.viewPolicy === 'window' ? '窗口跟随横竖屏调整大小，双击画面可手动全屏'
             : prefs.viewPolicy === 'landscape' ? '手机切到横屏就全屏，回到竖屏时还原窗口'
             : '识别到横向视频后自动全屏，回到竖屏时还原窗口'}>

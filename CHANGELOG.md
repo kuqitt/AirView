@@ -1,5 +1,12 @@
 # 更新记录
 
+## [1.2.0](https://github.com/kuqitt/AirView/releases/tag/v1.2.0) · 2026-12-15
+
+- 安卓无线镜像改为悦投安卓版扫码连接。电脑可以插网线，不需要安装 Windows「无线显示器」。支持接收确认、记住最近设备、转屏、遮屏和可选的媒体声音。
+- 新增 [USB 有线镜像](docs/usb.md)。视频投放增加「重新广播」和最近搜索提示，可从 Android 页直接切到视频投放或扫码传片。
+- 调整镜像窗口的边缘绘制和智能画幅判断，减少缩放时的白边闪烁，以及字幕、播放控件和暂停引起的窗口大小反复变化。
+- 可直接[下载安卓版 APK](https://cdn.tangsj.com/open/AirView-1.2.0-Android.apk)，也可在家庭网络内扫描 Windows 端显示的安装码获取。同包名的 `0.1.0-test` 需先卸载再装正式版。
+
 ## [1.1.0](https://github.com/kuqitt/AirView/releases/tag/v1.1.0) · 2026-12-14
 
 - AirPlay 镜像改用「AirView 悦投」播放窗口，统一标题、图标和工具栏。支持双击全屏、悬浮小窗、置顶、独立音量、遮屏和手动截图。
@@ -26,7 +33,7 @@
 - **视频投放**：支持兼容 DLNA 的应用，电脑端核对与确认。
 - **手机连接**：扫码或临时码、双向传片、链接分享、播放器遥控。
 - **播放器**：本地与 NAS 媒体目录、字幕、倍速、续播、播放清单和定时停止。
-- **安装与卸载**：从[官网](https://airview.cooskin.cc/)或 [GitHub Releases](https://github.com/kuqitt/AirView/releases/tag/v1.0.0) 下载 `AirView-1.0.0-Setup-x64.exe` 及同名 `.exe.sha256` 校验文件。安装版为当前用户添加开始菜单入口和可选的桌面快捷方式。通过 Windows 设置卸载时保留个人资料和影片，只移除指向该副本的悦投开机启动项。
+- **安装与卸载**：从 [GitHub Releases](https://github.com/kuqitt/AirView/releases/tag/v1.0.0) 下载 `AirView-1.0.0-Setup-x64.exe` 及同名 `.exe.sha256` 校验文件。安装版为当前用户添加开始菜单入口和可选的桌面快捷方式。通过 Windows 设置卸载时保留个人资料和影片，只移除指向该副本的悦投开机启动项。
 - **分发与更新**：保留 `AirView-1.0.0-Win11-x64.zip` 免安装版。两版均通过 GitHub Releases 下载更新 ZIP，支持清单签名和文件摘要验证、取消下载和安装失败回退。随包提供非商业许可、第三方声明及对应源码获取方式。
 
 内测版用户请先退出旧版，再运行安装程序或完整解压 ZIP 到单独目录。同一 Windows 用户的资料保存在程序目录之外，详见[迁移与卸载](docs/guide.md#迁移与卸载)。设计预览里的 V3.0 指界面规划，不是公开发行版本号。

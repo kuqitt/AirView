@@ -1,4 +1,5 @@
-import {createContext, useContext, type ComponentProps, type ReactNode} from 'react'
+import {createContext, useContext, useState, type ComponentProps, type ReactNode} from 'react'
+import {send, useNative} from './native'
 import {media, type Page, type Modal, type Mode, type Value, type WindowCommand, type WindowState} from './media'
 import type {Deck} from './deck'
 
@@ -32,6 +33,13 @@ export function Icon({name,size=18,className=''}:{name:string,size?:number,class
 type ButtonProps=ComponentProps<'button'> & {icon?:string; kind?:'ghost'|'primary'|'soft';size?:number}
 export function Button({icon,kind='soft',children,className='',size=17,...rest}:ButtonProps){
   return <button className={`btn ${kind} ${className}`} {...rest}>{icon && <Icon name={icon} size={size}/>}{children}</button>
+}
+export function AllowLan({service}:{service:'android'|'dlna'}) {
+  const [waiting,setWaiting]=useState(false)
+  useNative<{action:string}>('lan',event=>{ if(event.action===service)setWaiting(false) })
+  return <Button icon="shield-check" disabled={waiting} onClick={()=>{setWaiting(true);send('lan',{action:service})}}>
+    {waiting?'正在申请权限':'允许家庭网络'}
+  </Button>
 }
 export function IconButton({label,icon,size=18,className='',...rest}:ButtonProps & {label:string;icon:string}){
   return <button type="button" className={`ibtn ${className}`} title={label} aria-label={label} {...rest}><Icon name={icon} size={size}/></button>

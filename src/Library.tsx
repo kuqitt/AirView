@@ -2,6 +2,8 @@ import {useState} from 'react'
 import {clock, media} from './media'
 import {Button, Icon, IconButton, Poster, Section, Tabs, useApp} from './ui'
 import {useAirPlayStatus} from './AirPlayStatus'
+import {labels as androidLabels, receiving, useAndroid} from './Android'
+import {useDlna} from './Dlna'
 import {DeskShelf} from './DeskLibrary'
 import {UsagePrompt} from './Usage'
 import './library.css'
@@ -21,11 +23,18 @@ function QuickActions(){
 export function Home(){
   const {open,go,prefs,recent,setPref,airplay,receiver,deck}=useApp()
   const {active,busy,enabled,preview,title,name,pin,nameIssue}=useAirPlayStatus()
-  const ready=preview ? prefs.discovery && (prefs.airplay || prefs.dlna || prefs.androidCast) : active
+  const {wireless,usb}=useAndroid(), dlna=useDlna()
+  const android=receiving(wireless)||usb.state==='running'
+  const other=!preview&&!pin&&!airplay.video&&!airplay.audio && (android?2:dlna.active?1:0)
+  const ready=preview ? prefs.discovery && (prefs.airplay || prefs.dlna || prefs.androidCast) : active||android||dlna.active
+  const state=other===2 ? usb.state==='running'?'USB 正在镜像':`Android · ${androidLabels[wireless.state]}`
+    :other===1 ? dlna.current?'正在视频投放':'等待视频投放':pin?`AirPlay 验证码：${pin}`:title
   const action=preview ? ready?'开始投屏':'设置接收'
-    : active||busy?'接收详情':!enabled?'设置接收':airplay.state==='error'?'重试投屏':'开始投屏'
+    : ready||busy?'接收详情':prefs.castMethod===2||prefs.castMethod===1?'开始投屏':!enabled?'设置接收':airplay.state==='error'?'重试投屏':'开始投屏'
   function cast(){
     if(preview)return go(ready?'cast':'settings')
+    if(other){setPref('castMethod',other);return go('cast')}
+    if(!active&&!busy&&(prefs.castMethod===2||prefs.castMethod===1))return go('cast')
     setPref('castMethod',0)
     if(!enabled&&!active&&!busy)return open('diagnostics')
     go('cast')
@@ -35,7 +44,7 @@ export function Home(){
     <section className="hero">
       <img className="hero-bg" src="./art/cast-hero.png" draggable={false} alt="iPhone 与显示器同步播放晚霞山景"/>
       <div className="hero-copy">
-        <div className="hero-state row" role="status"><i className={'dot'+(ready?'':airplay.state==='error'?' error':' off')}/>{preview?(ready?'等待设备连接':'接收已关闭'):pin?`AirPlay 验证码：${pin}`:title}</div>
+        <div className="hero-state row" role="status"><i className={'dot'+(ready?'':airplay.state==='error'?' error':' off')}/>{preview?(ready?'等待设备连接':'接收已关闭'):state}</div>
         <h1>无线投屏</h1>
         <div className="row receiver-name">设备名称<span title={name}>{name}</span><IconButton label="修改设备名称" icon="edit" size={15} onClick={()=>open('rename')}/></div>
         <div className="row hero-buttons">

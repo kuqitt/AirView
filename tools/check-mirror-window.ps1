@@ -108,25 +108,94 @@ public sealed class MirrorWindowCheck {
             return image.Size;
         }
     }
-    void CheckPaint() {
+    int CheckPaint(bool verifyColors = true) {
         using (var image = new Bitmap(player.ClientSize.Width, player.ClientSize.Height))
         using (var graphics = Graphics.FromImage(image))
         using (var args = new PaintEventArgs(graphics, player.ClientRectangle)) {
             player.GetType().GetMethod("OnPaint", Flags).Invoke(player, new object[] { args });
-            CheckColors(image, false);
+            if (verifyColors) CheckColors(image, false);
+            // Count the movie itself on a scanline through its red half. Neither
+            // the black bars nor the neutral player controls are part of it.
+            int width = 0;
+            for (int x = 0; x < image.Width; ++x) {
+                Color c = image.GetPixel(x, image.Height * 9 / 20);
+                if (c.R > c.B + 100) ++width;
+            }
+            return width;
         }
     }
 
-    enum Feed { Portrait, Landscape, Film }
-    void Frame(Feed feed) {
-        int w = feed == Feed.Landscape ? H : W, h = pixels.Length / w;
-        // A moving horizontal movie embedded in the very same portrait canvas.
+    // The next client repaint covers a transient Windows border. Sample just
+    // after each non-client message, and only on our isolated synthetic player.
+    sealed class BorderProbe : NativeWindow {
+        [DllImport("user32.dll")] static extern IntPtr GetWindowDC(IntPtr window);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window, IntPtr dc);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+        [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc, int x, int y);
+        [StructLayout(LayoutKind.Sequential)] struct Rect { public int left, top, right, bottom; }
+        const int Paint = 0x85, Activate = 0x86;
+        public int paints, activations;
+        public string flash;
+
+        void Sample(IntPtr dc, int x, int y, int msg) {
+            uint pixel = GetPixel(dc, x, y);
+            if (pixel == 0xffffffff) return; // CLR_INVALID, not white
+            if (msg == Paint) ++paints; else ++activations;
+            if (flash == null && (pixel & 255) > 215 && ((pixel >> 8) & 255) > 215 && ((pixel >> 16) & 255) > 215)
+                flash = String.Format("Bright edge {0:x6} at ({1}, {2}) after {3}", pixel, x, y,
+                    msg == Paint ? "WM_NCPAINT" : "WM_NCACTIVATE");
+        }
+        protected override void WndProc(ref Message m) {
+            base.WndProc(ref m);
+            Rect rect;
+            if ((m.Msg != Paint && m.Msg != Activate) || Handle == IntPtr.Zero || !GetWindowRect(Handle, out rect)) return;
+            int w = rect.right - rect.left, h = rect.bottom - rect.top;
+            IntPtr dc = GetWindowDC(Handle);
+            if (dc == IntPtr.Zero) return;
+            try {
+                for (int i = 0; i < 3; ++i) {
+                    Sample(dc, i, h / 2, m.Msg); Sample(dc, w - i - 1, h / 2, m.Msg);
+                    Sample(dc, w / 2, i, m.Msg); Sample(dc, w / 2, h - i - 1, m.Msg);
+                }
+            } finally { ReleaseDC(Handle, dc); }
+        }
+    }
+    void CheckBorder(Form owner) {
+        stage = "focus and resize";
+        Rectangle original = player.Bounds;
+        var probe = new BorderProbe();
+        probe.AssignHandle(player.Handle);
+        try {
+            owner.Activate(); Application.DoEvents();
+            player.Activate(); Application.DoEvents();
+            player.Size = new Size(original.Width + 48, original.Height + 16); Application.DoEvents();
+            player.Bounds = original; Application.DoEvents();
+            Command("maximize");
+            Check(player.WindowState == FormWindowState.Maximized, "Maximize did not take effect");
+            Command("maximize");
+            Check(player.Bounds == original, "Native frame changed the original size on restore: " + original);
+        } finally { probe.ReleaseHandle(); }
+        Check(probe.activations > 0 && probe.paints > 0, "No readable window-edge pixels during focus or resize");
+        Check(probe.flash == null, probe.flash);
+    }
+
+    enum Feed { Portrait, Landscape, Film, WideFilm }
+    void Frame(Feed feed, bool controls = false) {
+        int w = feed == Feed.Landscape || feed == Feed.WideFilm ? H : W, h = pixels.Length / w;
+        // A movie with horizontal bars in portrait, or vertical bars on a wide phone.
         int top = feed == Feed.Film ? 300 : 0, end = h - top;
-        int level = feed == Feed.Film ? 55 + ((sequence / 2 * 19) % 173) : 122;
+        int left = feed == Feed.WideFilm ? 90 : 0;
+        int level = top > 0 || left > 0 ? 55 + ((sequence / 2 * 19) % 173) : 122;
         int red = unchecked((int)0xffe00010) | (level << 8);
         int blue = unchecked((int)0xff1000e0) | (level << 8);
-        if (top > 0) Array.Clear(pixels, 0, pixels.Length);
-        for (int i = top * w; i < end * w; ++i) pixels[i] = i < pixels.Length / 2 ? red : blue;
+        if (top > 0 || left > 0) Array.Clear(pixels, 0, pixels.Length);
+        for (int y = top; y < end; ++y)
+            for (int x = left; x < w - left; ++x) pixels[y * w + x] = y < h / 2 ? red : blue;
+        if (controls) {
+            // The film does not change size when the phone shows its title and seek bar.
+            for (int y = 28; y < 40; ++y) for (int x = 12; x < 108; ++x) pixels[y * w + x] = 0xeeeeee;
+            for (int y = h - 36; y < h - 30; ++y) for (int x = 12; x < w - 12; ++x) pixels[y * w + x] = 0xeeeeee;
+        }
         writer.Write(0, ++sequence);
         Thread.MemoryBarrier();
         writer.Write(4, w); writer.Write(8, h); writer.Write(12, w * 4);
@@ -144,6 +213,41 @@ public sealed class MirrorWindowCheck {
             Thread.Sleep(40);
         }
         Application.DoEvents();
+    }
+
+    string unstable;
+    void CheckOverlays(Feed feed) {
+        stage = feed + " playback controls";
+        Rectangle bounds = player.Bounds;
+        Size settled = new Size(status.viewWidth, status.viewHeight), last = settled;
+        int width = CheckPaint(), minimum = width, maximum = width;
+        Check(width > 0, "No film rendered before the overlay");
+        string changes = settled.ToString();
+        bool moved = false, resized = false;
+        foreach (bool controls in new[] { true, false }) {
+            var clock = Stopwatch.StartNew();
+            long nextProbe = 0;
+            do {
+                Frame(feed, controls);
+                Application.DoEvents();
+                moved |= !Visible || !Full || !status.fullscreen || player.Bounds != bounds;
+                Size current = new Size(status.viewWidth, status.viewHeight);
+                if (current != last || clock.ElapsedMilliseconds >= nextProbe) {
+                    int actual = CheckPaint(false);
+                    minimum = Math.Min(minimum, actual); maximum = Math.Max(maximum, actual);
+                    nextProbe = clock.ElapsedMilliseconds + 300;
+                }
+                if (current != last) {
+                    last = current;
+                    changes += " -> " + current;
+                    resized |= Math.Abs(current.Height - settled.Height) > settled.Height / 20 ||
+                               Math.Abs(current.Width - settled.Width) > settled.Width / 20;
+                }
+                Thread.Sleep(40);
+            } while (clock.ElapsedMilliseconds < (controls ? 2100 : 2500));
+        }
+        if (moved || resized || maximum - minimum > width / 20)
+            unstable += feed + ": " + changes + ", rendered width=" + minimum + ".." + maximum + ", left full screen=" + moved + ". ";
     }
     // A phone can stop sending frames as soon as a static page has rotated.
     // Pump the real UI timers without writing a duplicate frame to nudge them.
@@ -204,6 +308,7 @@ public sealed class MirrorWindowCheck {
                     Check(player.Width < player.Height && Screen.FromControl(player).WorkingArea.Contains(player.Bounds), "Invalid portrait layout");
                     Check(status.video && status.viewWidth == W && status.viewHeight == H, "Wrong view size sent to host");
                     Snapshot(false); CheckPaint();
+                    CheckBorder(owner);
                     Rectangle original = player.Bounds;
                     Layout("landscape");
                     SingleFrame(Feed.Landscape, true);
@@ -224,9 +329,17 @@ public sealed class MirrorWindowCheck {
                     Check(Full && status.fullscreen && status.viewWidth > status.viewHeight, "Moving movie in portrait did not enter full screen");
                     Check(owner.WindowState == FormWindowState.Minimized, "Host remained open in full screen");
                     Snapshot(true); CheckPaint();
+                    CheckOverlays(Feed.Film);
                     Play(Feed.Portrait, 2700);
                     Check(!Full && !status.fullscreen && player.Width < player.Height && owner.WindowState == FormWindowState.Normal,
                         "Portrait did not automatically return to a window");
+                    Play(Feed.WideFilm, 3000);
+                    Check(Full && status.fullscreen && status.viewWidth < H, "Native landscape movie did not settle");
+                    CheckOverlays(Feed.WideFilm);
+                    Play(Feed.Portrait, 2200);
+                    Check(!Full && player.Bounds == original && owner.WindowState == FormWindowState.Normal,
+                        "Original portrait window not restored after native landscape movie");
+                    Check(unstable == null, "Transient phone controls disturbed playback: " + unstable);
                     Play(Feed.Film, 3200);
                     Check(Full, "A later movie did not resume automatic full screen");
                     Escape();
@@ -272,4 +385,4 @@ public sealed class MirrorWindowCheck {
 }
 '@
 [MirrorWindowCheck]::Run($path)
-Write-Output 'Mirror window OK: frame integrity, branding, single-frame rotation, all three layout policies, embedded film, auto full screen, Esc, mini, pin, rotation, zoom, snapshots, privacy, IDLE and reconnect.'
+Write-Output 'Mirror window OK: frame integrity, branding, focus and resize edges, single-frame rotation, all three layout policies, stable embedded and native movies during phone controls, auto full screen, Esc, mini, pin, rotation, zoom, snapshots, privacy, IDLE and reconnect.'

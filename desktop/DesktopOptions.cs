@@ -105,7 +105,6 @@ internal sealed class DesktopOptions : IDisposable
                 case "rememberWindow": remember=request.enabled;break;
                 case "autoStart": Startup=request.enabled;Update();break;
                 case "opacity": owner.SetMiniOpacity(request.value);break;
-                case "android": Process.Start(new ProcessStartInfo("ms-settings:project"){UseShellExecute=true});break;
                 case "display":
                     var target=Monitor(owner,request.label);
                     if (Screen.FromControl(owner).DeviceName!=target.DeviceName) {
@@ -122,9 +121,13 @@ internal sealed class DesktopOptions : IDisposable
         } catch {publish(json.Serialize(new {type="notice",value="Windows 未能完成操作，请检查系统设置。"}));}
     }
     public async void Allow(string payload) {
-        if (allowing || capture) return;
+        if (capture) return;
         var service=json.Deserialize<Request>(payload).action;
-        if (service!="phone" && service!="dlna") return;
+        if (service!="phone" && service!="dlna" && service!="android") return;
+        if (allowing) {
+            publish(json.Serialize(new {type="lan",value=new {action=service,ok=false,message="已有网络权限请求正在处理，请稍后重试。"}}));
+            return;
+        }
         allowing=true;
         int status=1;
         try {

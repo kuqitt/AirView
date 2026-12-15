@@ -56,7 +56,7 @@ internal sealed class PhoneHub : IDisposable
                 count, pages, page, offset, queue = queue.Skip(offset).Take(pageSize).ToArray() };
         }
     }
-    sealed class MobileMessage
+    internal sealed class MobileMessage
     {
         public string code { get; set; }
         public string action { get; set; }
@@ -331,7 +331,7 @@ internal sealed class PhoneHub : IDisposable
 
     // One HTTP/1.1 request per connection. BufferedStream preserves body bytes
     // that arrive in the same packet as the bounded request headers.
-    sealed class Request
+    internal sealed class Request
     {
         public TcpClient Client;
         public Stream Input, Output;

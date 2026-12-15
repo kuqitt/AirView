@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Icon, Toggle, useApp } from './ui'
+import { AllowLan, Button, Icon, Toggle, useApp } from './ui'
 import { useDlna } from './Dlna'
-import { send } from './native'
 
 const viewPolicies = { smart: '智能观影', landscape: '横屏即全屏', window: '仅跟随画幅' }
 const ratios = { smart: '智能适配', original: '原始比例', fill: '填满屏幕' }
@@ -153,9 +152,9 @@ export function AirPlayDiagnostics() {
           <Toggle label={label} checked={prefs[key] !== false} onChange={value => setPref(key, value)} />
         </div>)}
     </div>
-    {(active || dlna.active) && <p className="avcast-note">关闭对应开关会停止该方式的接收；关闭局域网可见性会同时停止两种接收。</p>}
+    {(active || dlna.active) && <p className="avcast-note">关闭局域网可见性会同时停止 AirPlay、安卓无线镜像和视频投放。</p>}
     {video && dlna.active && <div className="avcast-checks">
-      <div className="row"><span className="grow">Windows 防火墙</span><Button icon="shield-check" onClick={() => send('lan', { action: 'dlna' })}>允许家庭网络</Button></div>
+      <div className="row"><span className="grow">Windows 防火墙</span><AllowLan service="dlna"/></div>
     </div>}
     {!video && airplay.address && <div className="avcast-checks">
       <div className="row"><span className="grow">Windows 防火墙</span>
@@ -166,8 +165,8 @@ export function AirPlayDiagnostics() {
     </div>}
     {!running && <p className="avcast-note">{allowed ? '在无线投屏页开启接收后，手机才能找到此设备。' : `请开启局域网可见性和 ${video ? 'DLNA 视频投放' : 'AirPlay 镜像与音频'}。`}</p>}
     <ol className="avcast-steps">
-      <li>电脑可以插网线，iPhone 需连接同一路由器的主 Wi-Fi。</li>
-      {video && <li>在 iPhone 的「设置 → 隐私与安全性 → 本地网络」允许视频 App 访问，并确认它支持 DLNA。</li>}
+      <li>电脑可以插网线，手机需连接同一路由器的主 Wi-Fi。</li>
+      {video && <li>确认视频 App 支持 DLNA，并允许它访问本地网络或附近的设备。</li>}
       <li>检查路由器是否开启了访客网络或设备隔离。</li>
       <li>确认 Windows 防火墙允许接收程序在家庭网络中通信。</li>
     </ol>

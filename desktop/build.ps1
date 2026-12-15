@@ -57,6 +57,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Update installer compilation failed.' }
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
     /reference:System.Web.Extensions.dll /reference:Microsoft.CSharp.dll /reference:System.Core.dll `
     /reference:System.Xml.dll /reference:System.Xml.Linq.dll `
+    /reference:System.IO.Compression.dll /reference:System.Security.dll `
+    "$PSScriptRoot\AndroidReceiver.cs" "$PSScriptRoot\AndroidIdentity.cs" "$PSScriptRoot\AndroidDecoder.cs" "$PSScriptRoot\UsbMirror.cs" `
     "/resource:$key,AirView.UpdateKey" $assemblyVersion "$PSScriptRoot\UpdateRelease.cs" "$PSScriptRoot\UpdateClient.cs" "$PSScriptRoot\UpdateTransport.cs" `
     "/reference:$WebRoot\Microsoft.Web.WebView2.Core.dll" `
     "/reference:$WebRoot\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\AirView.cs" "$PSScriptRoot\AirPlayReceiver.cs" "$PSScriptRoot\PairingPrompt.cs" "$PSScriptRoot\LanFirewall.cs" `

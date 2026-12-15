@@ -6,7 +6,7 @@ export function appInfo(preview: boolean) {
     badge: preview ? '界面预览' : `v${version}`,
     edition: `${preview ? 'V3.0 网页预览' : 'Windows 桌面版'} · ${version}`,
     description: preview ? '网页只演示界面，使用示例数据，无法连接设备或传输文件。'
-      : '在「无线投屏」中接收 AirPlay 镜像、声音和兼容的 DLNA 视频。手机扫码后可遥控电脑、传片或发送链接。',
+      : '支持 AirPlay、安卓无线和 USB 镜像、DLNA 视频投放。手机扫码后可遥控电脑、传片或发送链接。',
   }
 }
 

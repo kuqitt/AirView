@@ -34,6 +34,50 @@ public sealed class MirrorAnalysisTests {
     void Check(bool ok, string description) {
         if (!ok) throw new Exception(description + ": " + analysis.Region + ", Movie=" + analysis.Movie);
     }
+    void CheckMovieLock() {
+        analysis.Reset();
+        Play(portrait, movie, 9);
+        var stable = analysis.Region;
+        for (int i = 0; i < 24; ++i) {
+            Array.Clear(frame, 0, frame.Length);
+            Paint(portrait, movie, i % 2 == 0 ? 85 : 180);
+            if (i < 12) {
+                Paint(portrait, new Rectangle(12, 28, 96, 12), 230);
+                Paint(portrait, new Rectangle(12, H - 36, W - 24, 6), 230);
+            }
+            Tick(portrait);
+            Check(analysis.Region == stable && analysis.Movie, "Controls changed a playing film");
+        }
+        // A later letterboxed scene should not zoom a playing film in and out.
+        Play(portrait, new Rectangle(0, 330, W, 120), 16);
+        Check(analysis.Region == stable && analysis.Movie, "Dark edges zoomed into a film");
+        Play(portrait, movie, 10);
+        Check(analysis.Region == stable, "Movie size changed after a cut");
+        // The phone can stop sending frames while paused, then briefly wake
+        // to paint its controls without changing the actual movie rectangle.
+        now += 15000;
+        analysis.Advance(now);
+        Paint(portrait, new Rectangle(12, 28, 96, 12), 230);
+        Paint(portrait, new Rectangle(12, H - 36, W - 24, 6), 230);
+        for (int i = 0; i < 8; ++i) Tick(portrait);
+        Check(!analysis.Movie && analysis.Region == stable, "Paused controls changed the crop");
+        Play(portrait, movie, 9);
+        Check(analysis.Movie && analysis.Region == stable, "Playback resumed at the wrong size");
+        // A lasting aspect change inside the same canvas must still settle.
+        var nextMovie = new Rectangle(0, 330, W, 120);
+        Play(portrait, nextMovie, 26);
+        Check(analysis.Movie && analysis.Region.Contains(nextMovie) && analysis.Region.Height < 145,
+            "A different aspect ratio never settled");
+        Play(portrait, movie, 26);
+        Check(analysis.Movie && analysis.Region == stable, "Returning to a taller movie stayed cropped");
+        // A genuine portrait page can also be dark, with text across many rows.
+        Array.Clear(frame, 0, frame.Length);
+        for (int y = 10; y < H - 20; y += 38) Paint(portrait, new Rectangle(12, y, W / 3, 14), 150);
+        Tick(portrait);
+        now += 700;
+        analysis.Advance(now);
+        Check(analysis.Region == portrait && !analysis.Movie, "Dark portrait page stayed cropped");
+    }
     void Run() {
         Play(portrait, movie, 3);
         Check(analysis.Region == portrait && !analysis.Movie, "Transient bars");
@@ -45,7 +89,7 @@ public sealed class MirrorAnalysisTests {
         Tick(portrait);
         var safe = analysis.Region;
         Check(safe.Contains(comment) && safe.Contains(caption) && safe.Height < 235, "Comment and single caption");
-        Play(portrait, movie, 4);
+        Play(portrait, movie, 18);
         Check(analysis.Region == safe, "Caption gap does not pump the crop");
         Array.Clear(frame, 0, frame.Length);
         for (int i = 0; i < 12; ++i) Tick(portrait);
@@ -77,10 +121,11 @@ public sealed class MirrorAnalysisTests {
         Play(portrait, movie, 1);
         for (int i = 0; i < 12; ++i) Tick(portrait);
         Check(analysis.Region.Contains(movie) && analysis.Region.Height < 210 && !analysis.Movie, "Static letterbox after reset");
+        CheckMovieLock();
     }
     public static void Verify() { new MirrorAnalysisTests().Run(); }
 }
 '@
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition ($source + "`n" + $tests)
 [MirrorAnalysisTests]::Verify()
-Write-Output 'Mirror analysis passed for rotation, motion, letterboxing, captions, dark scenes, static apps and reset.'
+Write-Output 'Mirror analysis passed for rotation, motion, letterboxing, captions, controls, dark scenes, long pause, aspect changes, static apps and reset.'

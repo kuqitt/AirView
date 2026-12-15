@@ -68,7 +68,7 @@ internal static class LanFirewall
 
     static Scope Resolve(string address, string service)
     {
-        if (service != "airplay" && service != "phone" && service != "dlna") return null;
+        if (service != "airplay" && service != "phone" && service != "dlna" && service != "android") return null;
         IPAddress ip;
         if (!IPAddress.TryParse(address, out ip) || ip.AddressFamily != AddressFamily.InterNetwork || ip.ToString() != address) return null;
         byte[] bytes = ip.GetAddressBytes();
@@ -100,7 +100,7 @@ internal static class LanFirewall
                 byte[] subnet = ip.GetAddressBytes();
                 for (int n = 0; n < subnet.Length; ++n) subnet[n] &= mask[n];
                 return new Scope { Program = path, Adapter = nic.Name, Address = address, Service = service,
-                    Ports = service == "phone" ? new[] { "7190" } : service == "dlna" ? new[] { "7191", "1900" } : new[] { "7100-7101", "7100-7102", "5353" },
+                    Ports = service == "android" ? new[] { "7106", "7106" } : service == "phone" ? new[] { "7190" } : service == "dlna" ? new[] { "7191", "1900" } : new[] { "7100-7101", "7100-7102", "5353" },
                     Profile = profile, Subnet = new IPAddress(subnet) + "/" + local.IPv4Mask };
             }
         }

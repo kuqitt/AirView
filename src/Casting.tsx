@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Icon, IconButton, Toggle, useApp } from './ui'
 import { AirPlayDiagnostics, AirPlayHint, AirPlaySession, useAirPlayStatus } from './AirPlayStatus'
 import { DlnaPanel, useDlna } from './Dlna'
-import { send } from './native'
+import { AndroidBanner, AndroidDiagnostics, AndroidPanel } from './Android'
 import './casting.css'
 import {PairedDevices} from './PairedDevices'
 
@@ -20,8 +20,8 @@ const methods = [
   },
   {
     name: 'Android', icon: 'smartphone', channel: 'androidCast', protocol: '安卓镜像', device: 1,
-    title: '安卓屏幕镜像', step: '下拉快捷设置，选择「无线投屏」', action: '镜像', mode: 'mirror',
-    hint: '不同品牌的投屏入口和支持的协议可能不同，也可以在系统设置中搜索「投屏」。',
+    title: '安卓屏幕镜像', step: '用悦投安卓版扫描电脑上的配对码', action: '镜像', mode: 'mirror',
+    hint: '受保护的影片可能没有画面或声音。网络不稳定时，可改用 USB 有线镜像。',
   },
   {
     name: '音频', icon: 'audio-lines', channel: 'airplay', protocol: 'AirPlay', device: 2,
@@ -43,14 +43,15 @@ function Methods({ current, choose }: { current: number; choose: (value: number)
 }
 
 function Instructions({ method }: { method: Method }) {
-  const { prefs, deck } = useApp()
+  const { prefs } = useApp()
   const { name, preview } = useAirPlayStatus()
   const dlna = useDlna()
   const live = !preview && method.channel === 'airplay'
-  if (!preview && method.channel === 'androidCast') return <ol className="avcast-steps">
-    <li>在 Windows「投影到此电脑」中开启无线显示</li>
+  if (method.channel === 'androidCast') return <ol className="avcast-steps">
+    <li>手机连接与电脑同一路由器的 Wi-Fi，电脑可以插网线</li>
+    <li>在「Android」中获取安卓版并安装，选择「显示配对码」</li>
     <li>{method.step}</li>
-    <li>选择 <strong>{deck?.system.computer || '此电脑'}</strong>，在电脑上允许连接</li>
+    <li>电脑允许连接后，在手机上确认共享屏幕</li>
   </ol>
   return <ol className="avcast-steps">
     <li>{preview ? '手机连接家中路由器的主 Wi-Fi' : '手机连接与电脑同一路由器的主 Wi-Fi'}</li>
@@ -67,8 +68,7 @@ function Hint({ method }: { method: Method }) {
   const { prefs, deck } = useApp()
   const focus = deck && method === methods[0] && prefs.hideNotifications !== false
   return <p className="avcast-note">{focus ? '镜像时通知也会显示在电脑上。建议先在 iPhone 控制中心开启「专注模式」。'
-    : deck && method.channel === 'androidCast' ? 'Miracast 需要手机、电脑无线网卡和显卡驱动支持。仅插网线时，可改用视频投放或扫码传片。'
-      : method.hint}</p>
+    : method.hint}</p>
 }
 
 export function Guide() {
@@ -85,15 +85,15 @@ export function Guide() {
     {method.channel === 'airplay' && pin && <PairingPin pin={pin} />}
     <Hint method={method} />
     <div className="avcast-end row">
-      <Button icon="wifi" kind="ghost" onClick={() => open('diagnostics')}>连接诊断</Button>
+      <Button icon="wifi" kind="ghost" onClick={() => {setPref('castMethod',tab); open('diagnostics')}}>连接诊断</Button>
       <Button kind="primary" onClick={() => { setPref('castMethod', tab); go('cast') }}>前往无线投屏</Button>
     </div>
   </div>
 }
 
 export function Diagnostics() {
-  const { airplay } = useApp()
-  return airplay.state === 'preview' ? <PreviewDiagnostics /> : <AirPlayDiagnostics />
+  const { airplay, prefs } = useApp()
+  return airplay.state === 'preview' ? <PreviewDiagnostics /> : prefs.castMethod===2 ? <AndroidDiagnostics/> : <AirPlayDiagnostics />
 }
 
 function PairingPin({ pin }: { pin: string }) {
@@ -238,34 +238,15 @@ function Devices() {
   </section>
 }
 
-function WindowsProjection() {
-  return <section className="avcast-session avcast-live" aria-label="Windows 无线显示">
-    <div className="avcast-status grow">
-      <div className="row"><span className="avcast-signal"><Icon name="monitor-smartphone" size={20} /></span><strong>使用 Windows 无线显示</strong></div>
-      <p>若未安装，请在系统「可选功能」中添加「无线显示器」。</p>
-    </div>
-    <Button kind="primary" icon="open_in_new" onClick={() => send('system', { action: 'android' })}>打开投影设置</Button>
-  </section>
-}
-
-function WiredChoices() {
-  const { go, setPref } = useApp()
-  return <div className="avcast-wired row">
-    <span className="row"><Icon name="settings_ethernet" size={20} />电脑通过网线连接路由器</span>
-    <Button icon="cast" onClick={() => setPref('castMethod', 1)}>视频投放</Button>
-    <Button icon="qr-code" onClick={() => go('transfer')}>扫码传片</Button>
-  </div>
-}
-
 export default function Casting() {
-  const { prefs, setPref, open, deck } = useApp()
+  const { prefs, setPref, open } = useApp()
   const { name, active, busy, preview, pin, title } = useAirPlayStatus()
   const dlna = useDlna()
   const tab = Number(prefs.castMethod ?? 0)
   const method = methods[tab]
   const live = !preview && method.channel === 'airplay'
   const android = !preview && tab === 2
-  const caption = live ? name : android ? deck?.system.computer || '此电脑' : dlna.name || String(prefs.name)
+  const caption = live ? name : dlna.name || String(prefs.name)
   return <div className="avcast-root">
     <Methods current={tab} choose={index => setPref('castMethod', index)} />
     {!live && (active || busy) && <button className="avcast-running row" onClick={() => setPref('castMethod', 0)}>
@@ -276,25 +257,26 @@ export default function Casting() {
       <Icon name="cast" /><span className="ellipsis">DLNA {dlna.current ? '已连接' : '等待投放'} · {dlna.name}</span>
       返回接收页<Icon name="chevron_right" size={16} />
     </button>}
-    <div className="panel avcast-panel">
+    {!android && <AndroidBanner/>}
+    {android ? <AndroidPanel/> : <div className="panel avcast-panel">
       <div className="avcast-content">
         <div className="avcast-visual">
           <img src="./art/cast-device.png" alt="手机与电脑同步显示海上日落" />
           <div className="avcast-caption row">
-            <span>{android ? 'Windows 名称' : '本机名称'}</span><strong title={caption}>{caption}</strong>
-            {!android && <IconButton icon="edit" label="编辑设备名称" onClick={() => open('rename')} />}
+            <span>本机名称</span><strong title={caption}>{caption}</strong>
+            <IconButton icon="edit" label="编辑设备名称" onClick={() => open('rename')} />
           </div>
         </div>
         <section className="avcast-guide">
           <div className="row"><h2 className="grow">{method.title}</h2>
-            {!android && <button className="avcast-help" onClick={() => open('diagnostics')}><Icon name="circle-help" size={16} />找不到设备</button>}
+            <button className="avcast-help" onClick={() => open('diagnostics')}><Icon name="circle-help" size={16} />找不到设备</button>
           </div>
           <Instructions method={method} />
           {live && pin ? <PairingPin pin={pin} /> : <Hint method={method} />}
         </section>
       </div>
-      {preview ? <Session key={tab} method={method} /> : live ? <AirPlaySession /> : android ? <WindowsProjection /> : <DlnaPanel />}
-    </div>
-    {preview ? <Devices /> : live ? <><AirPlayHint /><PairedDevices/></> : android && <WiredChoices />}
+      {preview ? <Session key={tab} method={method} /> : live ? <AirPlaySession /> : <DlnaPanel />}
+    </div>}
+    {preview ? <Devices /> : live && <><AirPlayHint /><PairedDevices/></>}
   </div>
 }

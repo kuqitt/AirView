@@ -1,0 +1,10 @@
+AirView 悦投 Android
+Project code and visual assets: see AirView-LICENSE.txt (PolyForm Noncommercial 1.0.0).
+The following third-party resources keep their original Apache License 2.0 (see Apache-2.0.txt).
+
+ZXing core 3.5.3, Copyright ZXing authors.
+https://github.com/zxing/zxing/tree/zxing-3.5.3/core
+QR decoding only; camera frames do not leave the device.
+
+Google Material Icons, cast_connected.png (Outlined), Copyright Google LLC.
+https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7
