@@ -1,4 +1,4 @@
-﻿; Compile via npm run setup. Stage\app is the verified Windows release.
+﻿; Stage\app contains the verified Windows release.
 #define Product "AirView 悦投"
 #define AppKey "AirView.Yuetou.Desktop"
 #define Payload Stage + "\app"

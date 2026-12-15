@@ -1,5 +1,7 @@
 # 从源码构建悦投
 
+本仓库包含 Windows 和 Android 客户端、配套接收器及应用文档。`public/index.html` 是 Windows 界面的入口，`public/phone/` 是电脑在家庭局域网内提供的手机遥控和传片界面。
+
 ## 环境和命令
 
 使用 Windows 11 x64、Node.js 24 或更高版本、Git for Windows、Windows PowerShell、curl.exe 和支持 Zstandard 的 tar.exe。应用使用系统的 .NET Framework 4.x x64 编译器 `csc.exe`，测试需要 Microsoft Edge，运行桌面端需要 WebView2 Runtime。
@@ -84,7 +86,7 @@ npm.cmd run desktop
 | `desktop/Mirror*.cs` | 共享内存读取、画幅与运动判断、镜像窗口及工具栏 |
 | `desktop/DlnaReceiver.cs`、`PhoneHub.cs`、`MediaLibrary.cs` | 视频投放、临时手机会话与传输、文件索引和本地媒体读取 |
 | `desktop/Update*.cs` | 更新状态、清单下载与验签，以及程序退出后的文件替换、启动确认和回退 |
-| `installer/AirView.iss`、`tools/setup.ps1` | 中文安装向导、安装位置与快捷方式、卸载、签名 ZIP 验证和打包 |
+| `installer/AirView.iss` | 中文安装向导、安装位置、快捷方式和卸载规则 |
 | `tools/` | 桌面应用构建、接收器编译及本地回归检查 |
 
 开发构建使用仓库公钥验证官方更新。调试修改后的程序时，可在「设置 → 关于」关闭启动检查，避免误用官方更新覆盖本地改动。接收器可独立重建，详见[依赖与许可](../THIRD_PARTY.md)。

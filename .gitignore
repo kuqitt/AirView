@@ -1,3 +1,27 @@
+# Only client sources, application documentation and build tools belong here.
+/*
+!/.gitattributes
+!/.gitignore
+!/.github/
+!/android/
+!/desktop/
+!/docs/
+!/installer/
+!/public/
+!/src/
+!/tools/
+!/ASSETS.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/LICENSE
+!/README.md
+!/SECURITY.md
+!/THIRD_PARTY.md
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+/.github/*
+!/.github/ISSUE_TEMPLATE/
 node_modules/
 dist/
 desktop/.cache/
